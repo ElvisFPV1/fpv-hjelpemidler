@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Betaflight CLI – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  #term { height: 460px; max-height: none; background: #07090c; color: #cfe3d4; }
+  .cmdline { display: flex; gap: 8px; margin-top: 8px; }
+  .cmdline input { font-family: var(--mono); }
+  .conn { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+  .led { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+  .led.on { background: var(--good); box-shadow: 0 0 8px var(--good); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Betaflight CLI i nettleseren</h1>
+  <p class="lead">CLI (kommandolinje) er den kraftigste måten å stille inn Betaflight på. Her kobler du flygekontrolleren til med USB
+    og skriver kommandoer direkte – uten å installere noe. Perfekt for en rask backup før du flasher, eller når du bare skal endre én ting.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Dette trenger du</h3>
+      <ul>
+        <li>Chrome eller Edge på PC eller Mac (ikke Safari/Firefox/mobil).</li>
+        <li>USB-kabel som overfører data (ikke bare strøm).</li>
+        <li>Lukk Betaflight-appen og andre programmer som bruker porten.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Nyttige kommandoer</h3>
+      <ul>
+        <li><span class="mono">diff all</span> – alt du har endret (beste backup).</li>
+        <li><span class="mono">get gyro</span> – vis alle innstillinger som inneholder «gyro».</li>
+        <li><span class="mono">save</span> – lagre og start på nytt. <span class="mono">exit</span> – avslutt uten å lagre.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="note warn hidden" id="nosupport">Denne nettleseren støtter ikke Web Serial. Åpne siden i <strong>Chrome</strong> eller
+    <strong>Edge</strong> på PC/Mac. Du kan fortsatt åpne og lese loggfiler.</div>
+
+  <div class="panel">
+    <div class="toolbar">
+      <button id="connect">Koble til FC</button>
+      <span class="conn"><span class="led" id="led"></span><span id="connText">Ikke tilkoblet</span></span>
+      <span style="flex:1"></span>
+      <button class="ghost" data-cmd="status">status</button>
+      <button class="ghost" data-cmd="version">version</button>
+      <button class="ghost" data-cmd="diff all">diff all</button>
+      <button class="ghost" data-cmd="dump all">dump all</button>
+    </div>
+    <pre class="out" id="term">Trykk «Koble til FC», velg porten (ofte «STM32 Virtual ComPort» eller «USB Serial»).
+</pre>
+    <div class="cmdline">
+      <input type="text" id="cmd" placeholder="Skriv kommando og trykk Enter  (↑ / ↓ for historikk)" disabled>
+      <button id="send" disabled>Send</button>
+    </div>
+    <div class="toolbar">
+      <button class="ghost" id="backup" disabled>💾 Lagre backup (diff all)</button>
+      <button class="ghost" id="sendFile" disabled>Send kommandoer fra fil…</button>
+      <input type="file" id="cmdFile" accept=".txt" hidden>
+      <span style="flex:1"></span>
+      <button class="ghost" id="save">Lagre logg</button>
+      <button class="ghost" id="copy">Kopier logg</button>
+      <button class="ghost" id="clear">Tøm</button>
+      <span class="small muted" id="status"></span>
+    </div>
+    <details style="margin-top:6px">
+      <summary class="small muted" style="cursor:pointer">Avansert</summary>
+      <div class="toolbar">
+        <button class="ghost" id="dfu" disabled>Start i DFU-modus (bl)</button>
+        <button class="ghost" data-cmd="save">save</button>
+        <button class="ghost" data-cmd="exit">exit</button>
+      </div>
+      <p class="small muted">DFU-modus brukes for å flashe firmware. Selve flashingen gjør du i Betaflight-appen
+        (<a href="https://app.betaflight.com" target="_blank" rel="noopener">app.betaflight.com</a>) – den finner kortet i DFU-modus automatisk.</p>
+    </details>
+  </div>
+
+  <details class="how">
+    <summary>Tips og vanlige problemer</summary>
+    <ul>
+      <li><strong>Finner ikke porten:</strong> Prøv en annen kabel. På Windows kan du trenge driver (ImpulseRC Driver Fixer).</li>
+      <li><strong>«Fikk ikke svar»:</strong> Lukk Betaflight-appen og prøv igjen. Noen kort trenger at du kobler fra og til USB.</li>
+      <li><strong>Etter <span class="mono">save</span> eller <span class="mono">exit</span></strong> starter FC-en på nytt og tilkoblingen forsvinner. Koble til igjen.</li>
+      <li><strong>Lim inn mange linjer:</strong> Bruk «Send kommandoer fra fil». Linjene sendes én og én, og verktøyet venter på svar mellom hver.</li>
+    </ul>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/serial.js"></script>
+<script>
+const term = $("#term");
+let log = term.textContent;
+const append = (t) => {
+  log += t; term.textContent = log;
+  term.scrollTop = term.scrollHeight;
+};
+const fc = new BFSerial(t => append(t.replace(/\r/g, "")));
+const history = []; let hIdx = 0;
+
+if (!hasSerial()) { $("#nosupport").classList.remove("hidden"); $("#connect").disabled = true; }
+
+function setConnected(c) {
+  $("#led").classList.toggle("on", c);
+  $("#connText").textContent = c ? "Tilkoblet (CLI)" : "Ikke tilkoblet";
+  $("#connect").textContent = c ? "Koble fra" : "Koble til FC";
+  ["#cmd", "#send", "#backup", "#sendFile", "#dfu"].forEach(s => $(s).disabled = !c);
+  if (c) $("#cmd").focus();
+}
+fc.onClose = () => { setConnected(false); append("\n[Tilkoblingen ble lukket]\n"); };
+
+$("#connect").onclick = async () => {
+  if (fc.connected) { await fc.disconnect(); return; }
+  try {
+    await fc.connect();
+    append("\n[Kobler til …]\n");
+    await fc.enterCli();
+    setConnected(true);
+  } catch (e) {
+    if (e.name !== "NotFoundError") append(`\n[Feil: ${e.message}]\n`);
+    if (fc.connected) { setConnected(true); }
+  }
+};
+
+async function run(cmd) {
+  if (!fc.connected || !cmd) return "";
+  try { return await fc.command(cmd, /^(dump|diff)/.test(cmd) ? 60000 : 20000); }
+  catch (e) { append(`\n[${e.message}]\n`); return ""; }
+}
+async function sendInput() {
+  const c = $("#cmd").value.trim(); if (!c) return;
+  history.push(c); hIdx = history.length; $("#cmd").value = "";
+  await run(c);
+}
+$("#send").onclick = sendInput;
+$("#cmd").addEventListener("keydown", e => {
+  if (e.key === "Enter") sendInput();
+  else if (e.key === "ArrowUp" && hIdx > 0) { $("#cmd").value = history[--hIdx]; e.preventDefault(); }
+  else if (e.key === "ArrowDown") { hIdx = Math.min(history.length, hIdx + 1); $("#cmd").value = history[hIdx] || ""; }
+});
+$$("[data-cmd]").forEach(b => b.onclick = () => run(b.dataset.cmd));
+
+$("#backup").onclick = async () => {
+  const out = await run("diff all"); if (!out) return;
+  const name = (out.match(/^board_name (\S+)/m) || [, "fc"])[1];
+  const d = new Date().toISOString().slice(0, 10);
+  download(`backup_${name}_${d}.txt`, out + "\n");
+};
+$("#sendFile").onclick = () => $("#cmdFile").click();
+$("#cmdFile").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const lines = (await f.text()).split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+  e.target.value = "";
+  const hasSave = lines.some(l => /^save\b/.test(l));
+  append(`\n[Sender ${lines.length} linjer fra ${f.name}${hasSave ? " – inkluderer save, FC-en starter på nytt til slutt" : ""}]\n`);
+  for (const l of lines) {
+    if (!fc.connected) break;
+    if (/^(save|exit)\b/.test(l)) { await fc.write(l + "\n"); break; }
+    await run(l);
+  }
+  append(`\n[Ferdig]\n`);
+};
+$("#dfu").onclick = async () => { if (fc.connected) { await fc.write("bl\n"); append("\n[Starter i DFU-modus – kortet kobles fra]\n"); } };
+$("#save").onclick = () => download(`cli-logg_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.txt`, log);
+$("#copy").onclick = () => copyText(log, $("#status"));
+$("#clear").onclick = () => { log = ""; term.textContent = ""; };
+</script>
+</body>
+</html>

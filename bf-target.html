@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Betaflight target-finner – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Betaflight target-finner</h1>
+  <p class="lead">Hver flygekontroller (FC) trenger firmware for nettopp sitt kort – et såkalt <em>target</em>. Velger du feil,
+    kan motorer, gyro eller seriellporter slutte å virke. Verktøyet sammenligner pinne-oppsettet på kortet ditt med alle
+    <span id="count">641</span> kort i Betaflights offisielle database og finner det som passer.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>Navnet på targetet du skal velge i Betaflight-appen, hvor sikkert treffet er, og hvilke pinner som eventuelt ikke stemmer.
+        Fungerer også for kort uten navn eller med feil navn (kloner, gamle kort).</p>
+    </div>
+    <div>
+      <h3>Slik gjør du</h3>
+      <ol class="steps">
+        <li>Åpne CLI i Betaflight-appen (eller <a href="bf-cli.html">vår CLI</a>).</li>
+        <li>Skriv <span class="mono">status</span>, så <span class="mono">dump hardware</span> (eller <span class="mono">dump all</span>).</li>
+        <li>Kopier alt og lim inn her – eller koble til direkte med knappen.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>Fra flygekontrolleren</h2>
+      <div class="toolbar">
+        <button id="connect">Les fra FC via USB</button>
+        <span class="small muted" id="connStatus"></span>
+      </div>
+      <div class="drop" id="drop">
+        <strong>Slipp en dump-fil her</strong> eller
+        <label class="btn filebtn">Velg fil<input type="file" id="file" accept=".txt" hidden></label>
+      </div>
+      <textarea id="input" placeholder="… eller lim inn resultatet av «status» og «dump hardware»" style="margin-top:10px"></textarea>
+    </div>
+    <div class="panel">
+      <h2>Resultat</h2>
+      <div id="result"><p class="muted">Lim inn en dump for å starte.</p></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Utforsk databasen</h2>
+    <input type="text" id="search" placeholder="Søk etter navn, produsent eller prosessor (f.eks. speedybee, F722, H743)">
+    <div id="list" style="margin-top:10px"></div>
+    <p class="small muted" id="dbinfo"></p>
+  </div>
+
+  <details class="how">
+    <summary>Slik fungerer det</summary>
+    <p>Fra dumpen leses prosessor (MCU), <span class="mono">board_name</span> og alle <span class="mono">resource</span>-linjene –
+      altså hvilken pinne på prosessoren som brukes til motor 1, UART 2, gyro osv. Hvert kort i databasen har en
+      <span class="mono">config.h</span> med de samme pinnene. Verktøyet teller hvor mange pinner som stemmer.</p>
+    <p>100 % treff betyr at alle sammenlignbare pinner er like. Har du endret <span class="mono">resource</span>-linjer selv
+      (f.eks. flyttet en motor), vil treffet bli litt lavere – det er normalt.</p>
+    <p>Databasen er hentet fra <a href="https://github.com/betaflight/config" target="_blank" rel="noopener">github.com/betaflight/config</a>.</p>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/serial.js"></script>
+<script>
+let DB = [];
+const ghLink = b => `https://github.com/betaflight/config/blob/master/configs/${b.mfr}/${b.name}/config.h`;
+const normMcu = s => (s || "").toUpperCase()
+  .replace("F7X2", "F722").replace("F7X5", "F745").replace("G47X", "G474").replace(/^(AT32F435)[GM]$/, "$1");
+
+fetch("assets/bf-targets.json").then(r => r.json()).then(j => {
+  DB = j.boards.map(([name, mfr, mcu, pins, gyros]) => ({
+    name, mfr, mcu, gyros: gyros ? gyros.split(",") : [],
+    pins: Object.fromEntries(pins ? pins.split(",").map(p => p.split("=")) : []),
+  }));
+  $("#count").textContent = DB.length;
+  $("#dbinfo").textContent = `${DB.length} kort. Database oppdatert ${j.updated} fra ${j.source}.`;
+  search(); analyse();
+});
+
+/** Oversetter "resource MOTOR 1 B06" til nøkkel "MOTOR1" og pinne "B6" */
+function resKey(name, idx) {
+  const n = +idx;
+  const simple = { BEEPER: "BEEPER", LED_STRIP: "LED_STRIP", PPM: "RX_PPM", ADC_BATT: "ADC_VBAT", ADC_CURR: "ADC_CURR",
+    ADC_RSSI: "ADC_RSSI", OSD_CS: "MAX7456_SPI_CS", FLASH_CS: "FLASH_CS", SDCARD_CS: "SDCARD_SPI_CS",
+    SDCARD_DETECT: "SDCARD_DETECT", BARO_CS: "BARO_CS", CAMERA_CONTROL: "CAMERA_CONTROL", ESCSERIAL: "ESCSERIAL",
+    USB_DETECT: "USB_DETECT", RX_SPI_CS: "RX_SPI_CS", RX_SPI_EXTI: "RX_SPI_EXTI", RX_SPI_BIND: "RX_SPI_BIND", RX_SPI_LED: "RX_SPI_LED" };
+  if (simple[name]) return n === 1 ? simple[name] : null;
+  switch (name) {
+    case "MOTOR": return "MOTOR" + n;
+    case "SERVO": return "SERVO" + n;
+    case "PWM": return "RX_PWM" + n;
+    case "PINIO": return "PINIO" + n;
+    case "SERIAL_TX": return n <= 10 ? `UART${n}_TX` : null;
+    case "SERIAL_RX": return n <= 10 ? `UART${n}_RX` : null;
+    case "LED": return "LED" + (n - 1);
+    case "I2C_SCL": case "I2C_SDA": return `I2C${n}_${name.slice(4)}`;
+    case "SPI_SCK": case "SPI_SDI": case "SPI_SDO": case "SPI_MISO": case "SPI_MOSI": {
+      const part = { SPI_MISO: "SDI", SPI_MOSI: "SDO" }[name] || name.slice(4);
+      return `SPI${n}_${part}`;
+    }
+    case "GYRO_CS": case "GYRO_EXTI": case "GYRO_CLKIN": return `GYRO_${n}_${name.slice(5)}`;
+    case "ADC_EXT": return "ADC_EXTERNAL" + n;
+  }
+  return null;
+}
+
+function parseDump(txt) {
+  const info = { pins: {}, board: null, mfr: null, mcu: null, ver: null, gyro: null };
+  const h = txt.match(/#\s*Betaflight\s*\/\s*(\S+)(?:\s*\([^)]*\))?\s+(\d+\.\d+(?:\.\d+)?)/);
+  if (h) { info.mcu = h[1]; info.ver = h[2]; }
+  const b = txt.match(/^\s*board_name\s+(\S+)/m); if (b) info.board = b[1];
+  const m = txt.match(/^\s*manufacturer_id\s+(\S+)/m); if (m) info.mfr = m[1];
+  const mc = txt.match(/^\s*MCU\s+(\S+)/m); if (mc && !info.mcu) info.mcu = "STM32" + mc[1];
+  const g = txt.match(/GYRO=([A-Z0-9_]+)/); if (g) info.gyro = g[1].trim();
+  for (const r of txt.matchAll(/^\s*resource\s+([A-Z0-9_]+)\s+(\d+)\s+([A-K])(\d{2})\s*$/gm)) {
+    const k = resKey(r[1], r[2]); if (k) info.pins[k] = r[3] + (+r[4]);
+  }
+  return info;
+}
+
+function compare(info, board) {
+  let match = 0, total = 0; const diffs = [];
+  for (const [k, p] of Object.entries(info.pins)) {
+    if (!(k in board.pins)) continue;
+    total++;
+    if (board.pins[k] === p) match++; else diffs.push(`${k}: din P${p}, target P${board.pins[k]}`);
+  }
+  return { match, total, pct: total ? match / total : 0, diffs };
+}
+
+function card(b, c, best) {
+  const pct = Math.round(c.pct * 100);
+  const col = pct >= 95 ? "var(--good)" : pct >= 75 ? "var(--warn)" : "var(--bad)";
+  return `<div class="stat ${best ? "main" : ""}" style="margin-bottom:8px">
+    <div class="k">${b.mfr} · ${b.mcu}${b.gyros.length ? " · " + b.gyros.join(", ") : ""}</div>
+    <div class="v" style="font-size:20px">${b.name} <small style="color:${col}">${pct} % (${c.match}/${c.total} pinner)</small></div>
+    ${c.diffs.length ? `<details><summary class="small muted" style="cursor:pointer">${c.diffs.length} pinner er ulike</summary>
+      <pre class="out">${c.diffs.join("\n")}</pre></details>` : ""}
+    <div class="e"><a href="${ghLink(b)}" target="_blank" rel="noopener">Se config.h</a></div></div>`;
+}
+
+function analyse() {
+  const txt = $("#input").value;
+  if (!txt.trim() || !DB.length) return;
+  const info = parseDump(txt);
+  const nPins = Object.keys(info.pins).length;
+  let html = `<dl class="kv">
+    <dt>Prosessor</dt><dd>${info.mcu || "ukjent"}</dd>
+    <dt>Betaflight</dt><dd>${info.ver || "ukjent"}</dd>
+    <dt>board_name</dt><dd>${info.board || "(ikke satt)"}</dd>
+    <dt>Produsent</dt><dd>${info.mfr || "(ikke satt)"}</dd>
+    ${info.gyro ? `<dt>Gyro</dt><dd>${info.gyro}</dd>` : ""}
+    <dt>Pinner funnet</dt><dd>${nPins}</dd></dl>`;
+  if (nPins < 4) {
+    html += `<div class="note warn">Fant for få <span class="mono">resource</span>-linjer til å sammenligne. Lim inn resultatet av
+      <span class="mono">dump hardware</span> eller <span class="mono">dump all</span>.</div>`;
+    const named = info.board && DB.find(b => b.name === info.board.toUpperCase());
+    if (named) html += `<p>Kortet oppgir navnet <strong>${named.name}</strong>, som finnes i databasen.</p>` + card(named, { match: 0, total: 0, pct: 1, diffs: [] }, true);
+    $("#result").innerHTML = html; return;
+  }
+  const mcu = normMcu(info.mcu);
+  const scored = DB.filter(b => !mcu || normMcu(b.mcu) === mcu)
+    .map(b => ({ b, c: compare(info, b) }))
+    .filter(x => x.c.total >= 4)
+    .sort((x, y) => y.c.pct - x.c.pct || y.c.total - x.c.total);
+  const named = info.board && scored.find(x => x.b.name === info.board.toUpperCase());
+  const top = scored.slice(0, 6);
+  if (!top.length) { html += `<div class="note bad">Fant ingen kort med samme prosessor og nok like pinner.</div>`; $("#result").innerHTML = html; return; }
+  const best = top[0];
+  const sure = best.c.pct >= 0.95;
+  html += sure
+    ? `<div class="note good">Velg <strong>${best.b.name}</strong> i Betaflight-appen (Firmware-flasher). ${(() => { const tie = top.filter(x => x.c.pct === best.c.pct && x !== best); return tie.length ? `Merk: ${tie.map(x => "<strong>" + x.b.name + "</strong>").join(", ")} har like godt treff – ofte samme kort under et annet navn. Velg det som står på kortet ditt.` : ""; })()}</div>`
+    : `<div class="note warn">Ingen helt sikre treff. Det beste er <strong>${best.b.name}</strong> (${Math.round(best.c.pct * 100)} %). Sjekk forskjellene før du flasher.</div>`;
+  if (named && named !== best) html += `<div class="note">Kortet kaller seg <strong>${named.b.name}</strong> – det stemmer ${Math.round(named.c.pct * 100)} %.</div>`;
+  html += top.map((x, i) => card(x.b, x.c, i === 0)).join("");
+  $("#result").innerHTML = html;
+}
+
+function search() {
+  const q = $("#search").value.trim().toLowerCase();
+  const list = DB.filter(b => !q || (b.name + " " + b.mfr + " " + b.mcu).toLowerCase().includes(q)).slice(0, 60);
+  $("#list").innerHTML = `<table class="t"><tr><th>Target</th><th>Produsent</th><th>Prosessor</th><th>Gyro</th></tr>` +
+    list.map(b => `<tr><td><a href="${ghLink(b)}" target="_blank" rel="noopener">${b.name}</a></td><td>${b.mfr}</td>
+      <td class="num">${b.mcu}</td><td class="small">${b.gyros.join(", ")}</td></tr>`).join("") + `</table>` +
+    (list.length === 60 ? `<p class="small muted">Viser de 60 første – søk mer spesifikt.</p>` : "");
+}
+
+$("#connect").onclick = async () => {
+  if (!hasSerial()) { $("#connStatus").textContent = "Krever Chrome eller Edge på PC/Mac."; return; }
+  const fc = new BFSerial();
+  try {
+    await fc.connect();
+    $("#connStatus").textContent = "Leser …";
+    await fc.enterCli();
+    const st = await fc.command("status");
+    const hw = await fc.command("dump hardware", 60000);
+    $("#input").value = st + "\n" + hw;
+    $("#connStatus").textContent = "Ferdig.";
+    analyse();
+  } catch (e) { if (e.name !== "NotFoundError") $("#connStatus").textContent = "Feil: " + e.message; }
+  finally { try { await fc.write("exit\n"); } catch (e) {} await fc.disconnect(); }
+};
+dropZone($("#drop"), async f => { $("#input").value = await f.text(); analyse(); });
+$("#file").onchange = async e => { const f = e.target.files[0]; if (f) { $("#input").value = await f.text(); analyse(); } };
+$("#input").addEventListener("input", analyse);
+$("#search").addEventListener("input", search);
+</script>
+</body>
+</html>

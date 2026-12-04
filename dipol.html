@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dipol-antenne – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Dipol-kalkulator</h1>
+  <p class="lead">En dipol er den enkleste antennen som finnes: to like lange «bein» som peker hver sin vei.
+    De fleste stang-antenner på mottakere (ELRS, Crossfire) og mange video-antenner er dipoler.
+    Lengden på beina bestemmer hvilken frekvens antennen fungerer best på.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>Hvor lang hele antennen og hvert bein skal være for en frekvens – eller hvilken frekvens
+        en antenne du har passer til. Skriv i hvilket felt som helst, så oppdateres de andre.</p>
+    </div>
+    <div>
+      <h3>Når er den nyttig?</h3>
+      <ul>
+        <li>Du skal lage eller reparere en antenne (f.eks. etter krasj).</li>
+        <li>Du vil sjekke om en antenne er laget for 868 eller 915 MHz.</li>
+        <li>Du skal klippe en «T-antenne» til riktig lengde.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>Inndata – skriv i ett av feltene</h2>
+      <div class="field">
+        <label for="freq">Frekvens</label>
+        <div class="input-unit"><input id="freq" type="number" step="any" value="915"><span class="unit">MHz</span></div>
+        <div class="chips">
+          <span class="chip" data-v="433">433</span><span class="chip" data-v="868">868</span>
+          <span class="chip" data-v="915">915</span><span class="chip" data-v="1280">1280</span>
+          <span class="chip" data-v="2440">2440</span><span class="chip" data-v="5800">5800</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="full">Hele antennen (tupp til tupp)</label>
+        <div class="input-unit"><input id="full" type="number" step="any"><span class="unit">cm</span></div>
+      </div>
+      <div class="field">
+        <label for="leg">Ett bein</label>
+        <div class="input-unit"><input id="leg" type="number" step="any"><span class="unit">cm</span></div>
+        <span class="hint">Målt fra midtpunktet (der kabelen kobles til) og ut til tuppen.</span>
+      </div>
+      <div class="field">
+        <label for="k">Forkortingsfaktor (avansert)</label>
+        <input id="k" type="number" step="0.005" min="0.8" max="1" value="0.95">
+        <span class="hint">En ekte antenne må være litt kortere enn den teoretiske halve bølgelengden.
+          0,95 passer for tynn tråd. Tykkere ledere eller plast rundt gir lavere tall (0,90–0,94).</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Resultat</h2>
+      <div class="result-big">
+        <div class="stat"><div class="k">Bølgelengde (λ)</div><div class="v" id="lambda">–</div></div>
+        <div class="stat main"><div class="k">Hele antennen</div><div class="v" id="rFull">–</div></div>
+        <div class="stat main"><div class="k">Hvert bein</div><div class="v" id="rLeg">–</div></div>
+      </div>
+      <div class="svgwrap" id="drawing"></div>
+      <div class="note">Tips: Klipp heller litt for langt først, og kort ned i små steg. En antenne som er for
+        lang virker på litt <em>lavere</em> frekvens, en som er for kort på litt <em>høyere</em>.</div>
+    </div>
+  </div>
+
+  <details class="how">
+    <summary>Slik regnes det ut</summary>
+    <div class="formula">λ (m)        = 299,792458 / f (MHz)
+hele antennen = λ / 2 × k
+hvert bein    = hele antennen / 2</div>
+    <p>En dipol er en «halvbølge-antenne»: hele lengden er omtrent en halv bølgelengde. k er forkortingsfaktoren.
+      Originalverktøyet bruker k = 0,9515; her kan du justere den selv.</p>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const C = 299.792458; // m·MHz
+function show(f, full) {
+  const lambda = C / f;
+  $("#lambda").innerHTML = fmtFix(lambda * 100, 2) + "<small>cm</small>";
+  $("#rFull").innerHTML = fmtFix(full, 2) + "<small>cm</small>";
+  $("#rLeg").innerHTML = fmtFix(full / 2, 2) + "<small>cm</small>";
+  $("#drawing").innerHTML = `<svg viewBox="0 0 600 110" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="13">
+    <line x1="60" y1="50" x2="292" y2="50" stroke="#ff8a3d" stroke-width="5" stroke-linecap="round"/>
+    <line x1="308" y1="50" x2="540" y2="50" stroke="#ff8a3d" stroke-width="5" stroke-linecap="round"/>
+    <line x1="300" y1="50" x2="300" y2="100" stroke="#9aa4b2" stroke-width="3"/>
+    <text x="306" y="98" fill="#9aa4b2">koaksialkabel</text>
+    <text x="176" y="38" fill="#e6e9ee" text-anchor="middle">${fmtFix(full / 2, 2)} cm</text>
+    <text x="424" y="38" fill="#e6e9ee" text-anchor="middle">${fmtFix(full / 2, 2)} cm</text>
+    <text x="300" y="16" fill="#ffb37f" text-anchor="middle">hele: ${fmtFix(full, 2)} cm · ${fmt(f, 1)} MHz</text>
+  </svg>`;
+}
+function fromFreq() {
+  const f = num($("#freq")), k = num($("#k"));
+  if (!(f > 0 && k > 0)) return;
+  const full = C / f / 2 * k * 100;
+  $("#full").value = full.toFixed(2); $("#leg").value = (full / 2).toFixed(2);
+  show(f, full);
+}
+function fromFull(full) {
+  const k = num($("#k"));
+  if (!(full > 0 && k > 0)) return;
+  const f = C * k * 100 / (2 * full);
+  $("#freq").value = f.toFixed(1);
+  show(f, full);
+}
+$("#freq").addEventListener("input", fromFreq);
+$("#k").addEventListener("input", fromFreq);
+$("#full").addEventListener("input", () => { const v = num($("#full")); $("#leg").value = (v / 2).toFixed(2); fromFull(v); });
+$("#leg").addEventListener("input", () => { const v = num($("#leg")) * 2; $("#full").value = v.toFixed(2); fromFull(v); });
+$(".chips").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; $("#freq").value = c.dataset.v; fromFreq(); });
+fromFreq();
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VTX-tabell – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>VTX-tabell for Betaflight</h1>
+  <p class="lead">Betaflight vet ikke selv hvilke kanaler og effektnivåer video-senderen (VTX) din har. Det står i en
+    <em>VTX-tabell</em>. Mangler den, eller er den låst til få kanaler, kan du ikke bytte kanal eller effekt fra radioen
+    eller Betaflight. Her lager du tabellen selv – med de båndene du faktisk vil bruke.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>Ferdige <span class="mono">vtxtable</span>-kommandoer du limer inn i CLI. Etterpå kan du velge bånd, kanal og effekt
+        i Betaflight, i OSD-menyen og fra radioen (ELRS/Lua).</p>
+    </div>
+    <div>
+      <h3>Når er den nyttig?</h3>
+      <ul>
+        <li>VTX-fanen i Betaflight er tom eller grå.</li>
+        <li>Du vil ha lavbånd (L), X-bånd eller andre egne frekvenser.</li>
+        <li>Effektnivåene i menyen stemmer ikke med VTX-en.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="note warn"><strong>Sjekk produsentens VTX-tabell først.</strong> Mange VTX-er har en ferdig tabell på produsentens side.
+    Bruk den om du kan – særlig effektverdiene, som er ulike fra modell til modell. Følg reglene for frekvens og effekt der du flyr.</div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>1. VTX-protokoll</h2>
+      <select id="proto">
+        <option value="sa21">SmartAudio 2.1 (de fleste nyere analoge VTX)</option>
+        <option value="sa20">SmartAudio 2.0</option>
+        <option value="sa10">SmartAudio 1.0</option>
+        <option value="tramp">Tramp (IRC Tramp-protokoll)</option>
+        <option value="msp">MSP / annet (verdier = nivå 1, 2, 3 …)</option>
+      </select>
+      <span class="hint muted small">Står i manualen til VTX-en, og i Betaflight under Porter → «VTX (…)».</span>
+
+      <h2 style="margin-top:20px">2. Bånd (maks 8)</h2>
+      <div id="bands"></div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="allCustom">
+        <span>Frekvensmodus for alle bånd (CUSTOM)<br><span class="small muted">Bruk hvis VTX-en ikke har A/B/E/F/R innebygd i samme rekkefølge.</span></span></label>
+
+      <h2 style="margin-top:20px">3. Effektnivåer (mW)</h2>
+      <div class="chips" id="powers"></div>
+      <div class="row" style="margin-top:8px">
+        <input type="number" id="pwAdd" placeholder="Annen effekt i mW">
+        <button class="ghost" id="pwAddBtn" style="flex:0 0 auto">Legg til</button>
+      </div>
+      <span class="hint muted small">Velg bare nivåer VTX-en faktisk støtter. Maks 8.</span>
+    </div>
+
+    <div class="panel">
+      <h2>VTX-tabell</h2>
+      <div id="warn"></div>
+      <textarea id="out" readonly style="min-height:300px"></textarea>
+      <div class="toolbar">
+        <button id="copy">Kopier</button>
+        <button class="ghost" id="dl">Last ned .txt</button>
+        <span class="small muted" id="status"></span>
+      </div>
+      <ol class="steps">
+        <li>Åpne CLI i Betaflight (eller <a href="bf-cli.html">vår CLI</a>).</li>
+        <li>Lim inn alt og trykk Enter. Siste linje er <span class="mono">save</span>, så FC-en starter på nytt.</li>
+        <li>Velg bånd, kanal og effekt i VTX-fanen i Betaflight.</li>
+      </ol>
+    </div>
+  </div>
+
+  <details class="how">
+    <summary>Forklaring av tabellen</summary>
+    <ul>
+      <li><strong>FACTORY:</strong> Betaflight sender bare «bånd X, kanal Y» – VTX-en bruker sin egen innebygde frekvensliste.
+        Rekkefølgen på båndene må da være lik VTX-ens (vanligvis A, B, E, F, R).</li>
+      <li><strong>CUSTOM:</strong> Betaflight sender selve frekvensen. Nødvendig for L, X, 1,3 og 3,3 GHz, og krever at VTX-en
+        støtter frekvensmodus.</li>
+      <li><strong>powervalues:</strong> Det tallet som faktisk sendes til VTX-en. SmartAudio 2.1 bruker dBm, Tramp bruker mW,
+        SmartAudio 2.0 bruker nivå 0–3.</li>
+      <li><strong>powerlabels:</strong> Det du ser i OSD og meny (maks 3 tegn).</li>
+    </ul>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const VTX_BANDS = [
+  { k: "A", name: "BOSCAM_A", letter: "A", factory: true }, { k: "B", name: "BOSCAM_B", letter: "B", factory: true },
+  { k: "E", name: "BOSCAM_E", letter: "E", factory: true }, { k: "F", name: "FATSHARK", letter: "F", factory: true },
+  { k: "R", name: "RACEBAND", letter: "R", factory: true }, { k: "L", name: "LOWRACE", letter: "L" },
+  { k: "L2", name: "LOWRACE2", letter: "M" }, { k: "X", name: "BAND_X", letter: "X" },
+  { k: "1.3G", name: "BAND_13G", letter: "G" }, { k: "3.3A", name: "BAND_33A", letter: "H" },
+  { k: "3.3B", name: "BAND_33B", letter: "I" }, { k: "3.3C", name: "BAND_33C", letter: "J" },
+  { k: "3.3D", name: "BAND_33D", letter: "K" },
+];
+let bandsOn = load("vtx_bands", ["A", "B", "E", "F", "R"]);
+let powers = load("vtx_powers", [25, 200, 400, 600]);
+const POWER_CHOICES = [0, 1, 25, 100, 200, 250, 350, 400, 500, 600, 800, 1000, 1600, 2000, 2500];
+
+function renderBands() {
+  $("#bands").innerHTML = VTX_BANDS.map(b => {
+    const i = bandsOn.indexOf(b.k);
+    return `<label class="check"><input type="checkbox" data-k="${b.k}" ${i >= 0 ? "checked" : ""}>
+      <span><span class="band-dot" style="background:${BANDS[b.k].color};margin-right:6px"></span>${BANDS[b.k].name}
+      <span class="small muted">${BANDS[b.k].f[0]}–${BANDS[b.k].f[BANDS[b.k].f.length - 1]} MHz</span></span></label>`;
+  }).join("");
+}
+function renderPowers() {
+  const all = [...new Set([...POWER_CHOICES, ...powers])].sort((a, b) => a - b);
+  $("#powers").innerHTML = all.map(p => `<span class="chip ${powers.includes(p) ? "on" : ""}" data-p="${p}">${p === 0 ? "0 (pit)" : p}</span>`).join("");
+}
+function label(mw) {
+  if (mw < 1000) return String(mw);
+  const w = Math.floor(mw / 1000), d = Math.round((mw / 1000 - w) * 10);
+  return d ? `${w}W${d}` : `${w}W`;
+}
+function powerValue(mw, i, proto) {
+  switch (proto) {
+    case "sa21": return mw <= 0 ? 0 : Math.round(10 * Math.log10(mw));
+    case "sa20": return i;
+    case "sa10": return [7, 16, 25, 40][i] ?? 40;
+    case "tramp": return mw;
+    default: return i + 1;
+  }
+}
+
+function build() {
+  const proto = $("#proto").value, allCustom = $("#allCustom").checked;
+  const sel = VTX_BANDS.filter(b => bandsOn.includes(b.k));
+  const pw = [...powers].sort((a, b) => a - b);
+  const warns = [];
+  if (!sel.length) warns.push("Velg minst ett bånd.");
+  if (sel.length > 8) warns.push("Betaflight støtter maks 8 bånd – bare de 8 første tas med.");
+  if (pw.length > 8) warns.push("Maks 8 effektnivåer – bare de 8 laveste tas med.");
+  if ((proto === "sa20" || proto === "sa10") && pw.length > 4) warns.push("SmartAudio 1.0/2.0 har bare 4 nivåer – bare de 4 laveste tas med.");
+  const bands = sel.slice(0, 8);
+  const pws = pw.slice(0, (proto === "sa20" || proto === "sa10") ? 4 : 8);
+  const chs = Math.min(8, Math.max(...bands.map(b => BANDS[b.k].f.length), 1));
+  if (bands.some(b => BANDS[b.k].f.length > 8)) warns.push("1,3 GHz har 9 kanaler – bare de 8 første får plass.");
+  // FACTORY bare hvis båndene ligger i standardrekkefølgen fra start
+  const std = ["A", "B", "E", "F", "R"];
+  const lines = [
+    "# VTX-tabell laget med FPV Hjelpemidler",
+    `vtxtable bands ${bands.length}`,
+    `vtxtable channels ${chs}`,
+  ];
+  bands.forEach((b, i) => {
+    const fs = BANDS[b.k].f.slice(0, chs);
+    while (fs.length < chs) fs.push(0);
+    const factory = !allCustom && b.factory && std[i] === b.k;
+    if (!allCustom && b.factory && !factory) warns.push(`${b.letter}-båndet ligger ikke på sin vanlige plass, så det settes som CUSTOM.`);
+    lines.push(`vtxtable band ${i + 1} ${b.name} ${b.letter} ${factory ? "FACTORY" : "CUSTOM"} ${fs.join(" ")}`);
+  });
+  lines.push(`vtxtable powerlevels ${pws.length}`);
+  lines.push(`vtxtable powervalues ${pws.map((p, i) => powerValue(p, i, proto)).join(" ")}`);
+  lines.push(`vtxtable powerlabels ${pws.map(label).join(" ")}`);
+  lines.push("", "save");
+  if (bands.some(b => !b.factory) || allCustom) warns.push("Tabellen bruker CUSTOM-frekvenser – VTX-en må støtte frekvensmodus (de fleste SmartAudio 2.1 og Tramp gjør det).");
+  $("#out").value = lines.join("\n") + "\n";
+  $("#warn").innerHTML = [...new Set(warns)].map(w => `<div class="note warn">${w}</div>`).join("");
+  store("vtx_bands", bandsOn); store("vtx_powers", powers);
+}
+
+$("#bands").addEventListener("change", e => {
+  const k = e.target.dataset.k;
+  bandsOn = e.target.checked ? [...bandsOn, k] : bandsOn.filter(x => x !== k);
+  bandsOn = VTX_BANDS.map(b => b.k).filter(x => bandsOn.includes(x)); // behold standardrekkefølge
+  build();
+});
+$("#powers").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  const p = +c.dataset.p;
+  powers = powers.includes(p) ? powers.filter(x => x !== p) : [...powers, p];
+  renderPowers(); build();
+});
+$("#pwAddBtn").onclick = () => { const p = Math.round(num($("#pwAdd"))); if (p >= 0 && !powers.includes(p)) { powers.push(p); renderPowers(); build(); } $("#pwAdd").value = ""; };
+$("#proto").onchange = build; $("#allCustom").onchange = build;
+$("#copy").onclick = () => copyText($("#out").value, $("#status"));
+$("#dl").onclick = () => download("vtxtable.txt", $("#out").value);
+renderBands(); renderPowers(); build();
+</script>
+</body>
+</html>

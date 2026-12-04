@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanaler for antennen – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Finn kanaler som passer antennen</h1>
+  <p class="lead">En antenne fungerer best innenfor et bestemt frekvensområde (det står ofte på antennen eller
+    i databladet, f.eks. «5,1–5,3 GHz»). Skriv inn området, så finner kalkulatoren de video-kanalene som
+    ligger innenfor – jevnt fordelt, slik at du får mest mulig avstand mellom dem.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>Et sett med kanaler (fra alle bånd) som ligger innenfor antennens område og er spredt jevnt
+        utover det. Uten «Til»-frekvens får du bare de kanalene som ligger nærmest én frekvens.</p>
+    </div>
+    <div>
+      <h3>Når er den nyttig?</h3>
+      <ul>
+        <li>Du har en smalbåndet antenne (lavbånd, X-bånd, 3,3 GHz …).</li>
+        <li>Flere droner skal dele én spesiallaget antenne.</li>
+        <li>Du vet hvilken frekvens du vil ha, men ikke hvilken kanal det er.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>Antennens område</h2>
+      <div class="row">
+        <div class="field">
+          <label for="start">Fra</label>
+          <div class="input-unit"><input id="start" type="number" step="any" value="5650"><span class="unit">MHz</span></div>
+        </div>
+        <div class="field">
+          <label for="end">Til (valgfritt)</label>
+          <div class="input-unit"><input id="end" type="number" step="any" value="5950"><span class="unit">MHz</span></div>
+        </div>
+      </div>
+      <div class="chips" id="presets">
+        <span class="chip" data-s="5650" data-e="5950">5,8 GHz (5650–5950)</span>
+        <span class="chip" data-s="5300" data-e="5650">Lavbånd (5300–5650)</span>
+        <span class="chip" data-s="4950" data-e="5250">X-bånd (4950–5250)</span>
+        <span class="chip" data-s="3000" data-e="3500">3,3 GHz (3000–3500)</span>
+        <span class="chip" data-s="1050" data-e="1380">1,3 GHz (1050–1380)</span>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label for="count">Antall kanaler</label>
+        <select id="count"></select>
+        <span class="hint">Typisk: én kanal per drone/pilot som skal bruke antennen.</span>
+      </div>
+      <h3>Ta med</h3>
+      <label class="check"><input type="checkbox" data-g="5.8" checked> Analog 5,8 GHz (A, B, E, F, R)</label>
+      <label class="check"><input type="checkbox" data-g="low" checked> Analog lavbånd (L, L v2, X)</label>
+      <label class="check"><input type="checkbox" data-g="3.3" checked> 3,3 GHz</label>
+      <label class="check"><input type="checkbox" data-g="1.3" checked> 1,3 GHz</label>
+      <label class="check"><input type="checkbox" data-g="dig"> Digital (DJI O3, Walksnail)</label>
+    </div>
+
+    <div class="panel">
+      <h2>Anbefalte kanaler</h2>
+      <div id="result"></div>
+      <div class="svgwrap" id="drawing"></div>
+      <div id="spacing"></div>
+    </div>
+  </div>
+
+  <details class="how">
+    <summary>Slik fungerer det</summary>
+    <p><strong>Med Fra og Til:</strong> Området deles i like store biter – én per kanal – og for hver bit
+      velges kanalen som ligger nærmest midten av biten. Kanaler med nøyaktig samme frekvens som en
+      allerede valgt (f.eks. F8 og R7, begge 5880 MHz) hoppes over.</p>
+    <p><strong>Bare Fra:</strong> Du får de kanalene som ligger nærmest frekvensen du skrev.</p>
+    <p>Husk at kanaler nær kanten av antennens område ofte gir litt dårligere signal enn de i midten.</p>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const sel = $("#count");
+for (let i = 1; i <= 8; i++) sel.insertAdjacentHTML("beforeend", `<option value="${i}">${i}</option>`);
+sel.value = load("ant_count", 4);
+
+function pick() {
+  const s = num($("#start")), eRaw = num($("#end")), n = +sel.value;
+  store("ant_count", n);
+  const groups = new Set($$("input[data-g]").filter(i => i.checked).map(i => i.dataset.g));
+  const pool = allChannels(Object.keys(BANDS).filter(b => groups.has(BANDS[b].group)));
+  if (!(s > 0)) { $("#result").innerHTML = `<p class="muted">Skriv inn en frekvens.</p>`; return; }
+
+  let chosen = [];
+  const usedF = new Set();
+  const take = (c) => { chosen.push(c); usedF.add(c.f); };
+  const hasRange = Number.isFinite(eRaw) && eRaw > s;
+  if (hasRange) {
+    const inRange = pool.filter(c => c.f >= s && c.f <= eRaw);
+    const step = (eRaw - s) / n;
+    for (let i = 0; i < n; i++) {
+      const target = s + step * (i + 0.5);
+      const best = inRange.filter(c => !usedF.has(c.f))
+        .sort((a, b) => Math.abs(a.f - target) - Math.abs(b.f - target))[0];
+      if (best) take(best);
+    }
+  } else {
+    pool.slice().sort((a, b) => Math.abs(a.f - s) - Math.abs(b.f - s))
+      .forEach(c => { if (chosen.length < n && !usedF.has(c.f)) take(c); });
+  }
+  chosen.sort((a, b) => a.f - b.f);
+
+  if (!chosen.length) {
+    $("#result").innerHTML = `<div class="note warn">Fant ingen kanaler i området. Prøv et bredere område eller ta med flere bånd.</div>`;
+    $("#drawing").innerHTML = ""; $("#spacing").innerHTML = ""; return;
+  }
+  const short = chosen.length < n
+    ? `<div class="note warn">Fant bare ${chosen.length} ulike kanaler i området (du ba om ${n}).</div>` : "";
+  $("#result").innerHTML = short + `<div class="chlist">${chosen.map(c => chBadge(c)).join("")}</div>`;
+
+  const gaps = chosen.slice(1).map((c, i) => c.f - chosen[i].f);
+  $("#spacing").innerHTML = gaps.length
+    ? `<p class="small muted">Avstand mellom nabokanaler: ${gaps.map(g => fmt(g, 1)).join(" · ")} MHz.
+        Minste avstand: <strong style="color:${Math.min(...gaps) < 30 ? "var(--warn)" : "var(--good)"}">${fmt(Math.min(...gaps), 1)} MHz</strong>
+        ${Math.min(...gaps) < 30 ? " – under ca. 30 MHz kan analoge piloter forstyrre hverandre." : ""}</p>` : "";
+
+  const lo = hasRange ? s : Math.min(...chosen.map(c => c.f)) - 20;
+  const hi = hasRange ? eRaw : Math.max(...chosen.map(c => c.f)) + 20;
+  const pad = (hi - lo) * 0.06, a = lo - pad, b = hi + pad;
+  const X = f => 20 + (f - a) / (b - a) * 600;
+  let svg = `<svg viewBox="0 0 640 90" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="11">`;
+  if (hasRange) svg += `<rect x="${X(s)}" y="22" width="${X(eRaw) - X(s)}" height="36" rx="6" fill="rgba(255,138,61,.12)" stroke="#ff8a3d" stroke-dasharray="4 3"/>
+    <text x="${X(s)}" y="74" fill="#9aa4b2" text-anchor="middle">${fmt(s)}</text><text x="${X(eRaw)}" y="74" fill="#9aa4b2" text-anchor="middle">${fmt(eRaw)}</text>`;
+  chosen.forEach((c, i) => {
+    svg += `<line x1="${X(c.f)}" y1="18" x2="${X(c.f)}" y2="62" stroke="${BANDS[c.band].color}" stroke-width="3"/>
+      <text x="${X(c.f)}" y="${i % 2 ? 88 : 13}" fill="#e6e9ee" text-anchor="middle">${c.label}</text>`;
+  });
+  $("#drawing").innerHTML = svg + `</svg>`;
+}
+$("#presets").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  $("#start").value = c.dataset.s; $("#end").value = c.dataset.e; pick();
+});
+$$("input, select").forEach(i => i.addEventListener("input", pick));
+pick();
+</script>
+</body>
+</html>

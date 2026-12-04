@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekkevidde – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Rekkevidde-kalkulator</h1>
+  <p class="lead">Hvor langt kan signalet nå? Kalkulatoren setter opp et såkalt <em>link-budsjett</em>:
+    hvor mye signal som sendes ut, hvor mye antennene hjelper, og hvor svakt signal mottakeren klarer
+    å bruke. Forskjellen er hvor mye signal som kan «forsvinne» på veien – og det gir avstanden.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>En teoretisk maksimal rekkevidde i fri luft, og et mer realistisk anslag med sikkerhetsmargin.
+        Du ser også hva som gir mest ekstra rekkevidde.</p>
+    </div>
+    <div>
+      <h3>Når er den nyttig?</h3>
+      <ul>
+        <li>Før du kjøper ny VTX, antenne eller mottaker.</li>
+        <li>For å forstå at dobbel effekt <em>ikke</em> gir dobbel rekkevidde.</li>
+        <li>For å sammenligne ELRS-innstillinger (pakkefrekvens).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>Inndata</h2>
+      <div class="field">
+        <label>Hurtigvalg for system</label>
+        <div class="chips" id="presets">
+          <span class="chip" data-f="5800" data-s="-90">Analog video 5,8 GHz</span>
+          <span class="chip" data-f="1280" data-s="-90">Analog video 1,3 GHz</span>
+          <span class="chip" data-f="2440" data-s="-105">ELRS 2,4 GHz 500 Hz</span>
+          <span class="chip" data-f="2440" data-s="-108">ELRS 2,4 GHz 250 Hz</span>
+          <span class="chip" data-f="868" data-s="-112">ELRS 868 MHz 200 Hz</span>
+          <span class="chip" data-f="868" data-s="-120">ELRS 868 MHz 50 Hz</span>
+        </div>
+        <span class="hint">Fyller inn frekvens og mottaker-følsomhet med omtrentlige typiske verdier.</span>
+      </div>
+      <div class="field">
+        <label for="pw">Sendereffekt</label>
+        <div class="input-unit"><input id="pw" type="number" step="any" value="400"><span class="unit">mW</span></div>
+        <div class="chips" data-for="pw">
+          <span class="chip" data-v="25">25</span><span class="chip" data-v="100">100</span>
+          <span class="chip" data-v="250">250</span><span class="chip" data-v="400">400</span>
+          <span class="chip" data-v="600">600</span><span class="chip" data-v="1000">1000</span>
+        </div>
+        <span class="hint">Effekten senderen er stilt inn på (VTX på dronen, eller radiosenderen for kontroll).</span>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="gt">Antenne på sender</label>
+          <div class="input-unit"><input id="gt" type="number" step="any" value="2"><span class="unit">dBi</span></div>
+        </div>
+        <div class="field">
+          <label for="gr">Antenne på mottaker</label>
+          <div class="input-unit"><input id="gr" type="number" step="any" value="2"><span class="unit">dBi</span></div>
+        </div>
+      </div>
+      <p class="hint muted small" style="margin-top:-6px">Vanlig rundstrålende (pinwheel, dipol): ca. 1–3 dBi.
+        Patch: 7–9 dBi. Helical/Yagi: 10–14 dBi.</p>
+      <div class="field">
+        <label for="sens">Mottakerens følsomhet</label>
+        <div class="input-unit"><input id="sens" type="number" step="any" value="-90"><span class="unit">dBm</span></div>
+        <span class="hint">Det svakeste signalet mottakeren kan bruke. Mer negativt tall = bedre mottaker.</span>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="loss">Ekstra tap</label>
+          <div class="input-unit"><input id="loss" type="number" step="any" value="0"><span class="unit">dB</span></div>
+          <span class="hint">Kabler, kropp, feil polarisering (f.eks. 3–6 dB).</span>
+        </div>
+        <div class="field">
+          <label for="freq">Frekvens</label>
+          <div class="input-unit"><input id="freq" type="number" step="any" value="5800"><span class="unit">MHz</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Resultat</h2>
+      <div class="result-big">
+        <div class="stat"><div class="k">Sendereffekt</div><div class="v" id="dbm">–</div></div>
+        <div class="stat"><div class="k">Tåler tap på veien</div><div class="v" id="pl">–</div></div>
+        <div class="stat"><div class="k">Teoretisk maks (fri luft)</div><div class="v" id="dmax">–</div>
+          <div class="e">Perfekte forhold, ingen margin</div></div>
+        <div class="stat main"><div class="k">Realistisk anslag</div><div class="v" id="dreal">–</div>
+          <div class="e">Med 10 dB sikkerhetsmargin</div></div>
+      </div>
+      <h3>Hva gir mer rekkevidde?</h3>
+      <table class="t" id="whatif"></table>
+      <div class="note">Hver gang du legger til 6 dB, dobles rekkevidden. Å doble effekten gir bare +3 dB
+        (ca. 41 % lenger). Bedre antenner hjelper i <em>begge</em> retninger og er ofte billigere enn mer effekt.</div>
+    </div>
+  </div>
+
+  <details class="how">
+    <summary>Slik regnes det ut</summary>
+    <div class="formula">Effekt (dBm)    = 10 × log10(mW)
+Maks tap (dB)   = effekt + antenne(sender) + antenne(mottaker) − følsomhet − ekstra tap
+Fri-luft-tap    = 32,44 + 20·log10(d km) + 20·log10(f MHz)
+⇒ d (km)        = 10 ^ ((maks tap − 32,44 − 20·log10(f)) / 20)</div>
+    <p>«Realistisk» trekker fra 10 dB ekstra (fading-margin) før avstanden regnes ut – det tilsvarer omtrent
+      en tredjedel av teoretisk avstand. I virkeligheten spiller terreng, Fresnel-sonen
+      (<a href="fresnel.html">se egen kalkulator</a>), støy og polarisering stor rolle.</p>
+    <p>Følsomhet for ELRS er omtrentlige verdier for hver pakkefrekvens. Analog video gir «snø» lenge
+      før bildet forsvinner helt, så grensen der er glidende.</p>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const MARGIN = 10;
+function dist(pathLoss, f) { return Math.pow(10, (pathLoss - 32.44 - 20 * log10(f)) / 20); }
+function km(v) { return v >= 10 ? fmtFix(v, 0) : v >= 1 ? fmtFix(v, 1) : fmtFix(v, 2); }
+function calc() {
+  const pw = num($("#pw")), gt = num($("#gt")), gr = num($("#gr")), s = num($("#sens")),
+        loss = num($("#loss")), f = num($("#freq"));
+  if ([pw, gt, gr, s, loss, f].some(v => !Number.isFinite(v)) || pw <= 0 || f <= 0) return;
+  const dbm = mwToDbm(pw);
+  const pl = dbm + gt + gr - s - loss;
+  const dmax = dist(pl, f), dreal = dist(pl - MARGIN, f);
+  $("#dbm").innerHTML = fmtFix(dbm, 1) + "<small>dBm</small>";
+  $("#pl").innerHTML = fmtFix(pl, 1) + "<small>dB</small>";
+  $("#dmax").innerHTML = km(dmax) + "<small>km</small>";
+  $("#dreal").innerHTML = km(dreal) + "<small>km</small>";
+  const rows = [
+    ["Dobbel effekt (" + fmt(pw * 2) + " mW)", 3],
+    ["Fire ganger effekt (" + fmt(pw * 4) + " mW)", 6],
+    ["Patch-antenne på mottaker (+6 dB)", 6],
+    ["Mottaker 3 dB mer følsom", 3],
+    ["Feil polarisering / kropp i veien (−6 dB)", -6],
+  ];
+  $("#whatif").innerHTML = `<tr><th>Endring</th><th>dB</th><th>Realistisk</th><th>Forskjell</th></tr>` +
+    rows.map(([t, d]) => {
+      const nd = dist(pl - MARGIN + d, f);
+      const pct = (nd / dreal - 1) * 100;
+      return `<tr><td>${t}</td><td class="num">${d > 0 ? "+" : ""}${d}</td><td class="num">${km(nd)} km</td>
+        <td class="num" style="color:${pct >= 0 ? "var(--good)" : "var(--bad)"}">${pct >= 0 ? "+" : ""}${fmt(pct, 0)} %</td></tr>`;
+    }).join("");
+}
+$("#presets").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  $("#freq").value = c.dataset.f; $("#sens").value = c.dataset.s;
+  $$("#presets .chip").forEach(x => x.classList.toggle("on", x === c)); calc();
+});
+$$(".chips[data-for]").forEach(box => box.addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return; $("#" + box.dataset.for).value = c.dataset.v; calc();
+}));
+$$("input").forEach(i => i.addEventListener("input", calc));
+calc();
+</script>
+</body>
+</html>

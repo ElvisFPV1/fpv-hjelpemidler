@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanalfordeling – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Kanalfordeling for flere piloter</h1>
+  <p class="lead">Når flere flyr samtidig med analog video, må alle ha hver sin kanal – og kanalene bør ligge
+    så langt fra hverandre som mulig. Ligger de for tett, får du den andre pilotens bilde, striper eller snø i
+    brillene. Kalkulatoren finner det beste settet med kanaler for gruppen.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>Én kanal per pilot, valgt slik at den <em>minste</em> avstanden mellom to kanaler blir størst mulig.
+        Den sjekker også intermodulasjon – «spøkelsessignaler» som oppstår når to sendere blander seg.</p>
+    </div>
+    <div>
+      <h3>Når er den nyttig?</h3>
+      <ul>
+        <li>Fellesflyging, trening eller løp med 2–8 piloter.</li>
+        <li>Noen har en VTX som er låst til én kanal – legg den inn som fast.</li>
+        <li>Noen mangler bånd (f.eks. ikke Raceband) – skru av båndet.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>Gruppa</h2>
+      <div class="field">
+        <label for="pilots">Antall piloter</label>
+        <select id="pilots"></select>
+      </div>
+
+      <h3>Bånd alle har tilgjengelig</h3>
+      <div id="bandChecks" class="chips"></div>
+      <span class="hint muted small">Velg bare bånd som <em>alle</em> VTX-er og briller i gruppa støtter.
+        L og X er lavbånd – mange briller støtter dem ikke.</span>
+
+      <h3>Faste kanaler (valgfritt)</h3>
+      <p class="small muted" style="margin-top:0">Har noen en kanal de ikke kan eller vil bytte fra? Legg den inn her,
+        så planlegges resten rundt den.</p>
+      <div class="row">
+        <select id="lockBand"></select>
+        <select id="lockCh"></select>
+        <button class="ghost" id="lockAdd" style="flex:0 0 auto">Legg til</button>
+      </div>
+      <div class="chlist" id="locked" style="margin-top:10px"></div>
+
+      <h3>Innstillinger</h3>
+      <label class="check"><input type="checkbox" id="imd" checked>
+        <span>Unngå intermodulasjon (IMD)<br><span class="small muted">Litt mindre avstand kan gi et renere sett totalt.</span></span></label>
+    </div>
+
+    <div class="panel">
+      <h2>Anbefalte kanaler</h2>
+      <div id="out"></div>
+      <div class="svgwrap" id="drawing"></div>
+      <div id="summary"></div>
+      <button class="ghost" id="copy" style="margin-top:6px">Kopier liste</button>
+      <span id="copied" class="small muted"></span>
+    </div>
+  </div>
+
+  <details class="how">
+    <summary>Slik fungerer det</summary>
+    <p><strong>Avstand:</strong> Et analogt videosignal er ca. 20–25 MHz bredt. Som tommelfingerregel bør
+      kanalene ligge minst ca. 35–40 MHz fra hverandre for å unngå forstyrrelser når pilotene står nær hverandre.
+      Jo mer, jo bedre.</p>
+    <p><strong>Intermodulasjon (IMD):</strong> To sendere på f1 og f2 lager svake ekstra signaler på
+      <span class="mono">2·f1 − f2</span> og <span class="mono">2·f2 − f1</span>. Havner et slikt signal innenfor
+      ±10 MHz av en tredje pilots kanal, kan den piloten få støy. Kalkulatoren teller slike treff.</p>
+    <p><strong>Søket:</strong> Først velges kanaler én og én – alltid den som ligger lengst fra de som allerede
+      er valgt. Deretter prøver kalkulatoren systematisk å bytte ut hver kanal med alle andre for å se om settet
+      blir bedre, og den starter fra mange ulike utgangspunkt. Det gir bedre resultat enn originalverktøyet,
+      som bare velger én og én.</p>
+    <p>Kanaler som deler samme frekvens (f.eks. F8 og R7 på 5880 MHz) regnes som én.</p>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const ANALOG = ["R", "F", "A", "B", "E", "L", "L2", "X"];
+const DEFAULT_ON = ["R", "F", "A", "B", "E"];
+const IMD_WIN = 10, IMD_PENALTY = 12;
+
+let bandsOn = new Set(load("ch_bands", DEFAULT_ON));
+let locked = load("ch_locked", []);           // liste med id-er, f.eks. "R-1"
+const pilotsSel = $("#pilots");
+for (let i = 2; i <= 8; i++) pilotsSel.insertAdjacentHTML("beforeend", `<option value="${i}">${i} piloter</option>`);
+pilotsSel.value = load("ch_pilots", 4);
+
+const ALL = allChannels(ANALOG);
+const byId = Object.fromEntries(ALL.map(c => [c.id, c]));
+locked = locked.filter(id => byId[id]);
+
+/* ---------- UI: bånd og faste kanaler ---------- */
+function renderBandChecks() {
+  $("#bandChecks").innerHTML = ANALOG.map(b =>
+    `<span class="chip ${bandsOn.has(b) ? "on" : ""}" data-b="${b}" title="${BANDS[b].name}">
+      <span class="band-dot" style="background:${BANDS[b].color};margin-right:5px"></span>${BANDS[b].short}</span>`).join("");
+}
+$("#bandChecks").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  const b = c.dataset.b;
+  bandsOn.has(b) ? bandsOn.delete(b) : bandsOn.add(b);
+  if (!bandsOn.size) bandsOn.add(b);
+  store("ch_bands", [...bandsOn]); renderBandChecks(); run();
+});
+
+$("#lockBand").innerHTML = ANALOG.map(b => `<option value="${b}">${BANDS[b].name}</option>`).join("");
+function fillLockCh() {
+  const b = $("#lockBand").value;
+  $("#lockCh").innerHTML = BANDS[b].f.map((f, i) => `<option value="${b}-${i + 1}">${BANDS[b].short}${i + 1} – ${f} MHz</option>`).join("");
+}
+$("#lockBand").addEventListener("change", fillLockCh);
+$("#lockAdd").addEventListener("click", () => {
+  const id = $("#lockCh").value;
+  if (locked.includes(id)) return;
+  if (locked.length >= +pilotsSel.value) { pilotsSel.value = Math.min(8, locked.length + 1); }
+  if (locked.length >= 8) return;
+  locked.push(id); store("ch_locked", locked); renderLocked(); run();
+});
+function renderLocked() {
+  $("#locked").innerHTML = locked.length
+    ? locked.map(id => { const c = byId[id];
+        return `<span class="ch user"><span class="band-dot" style="background:${BANDS[c.band].color}"></span><b>${c.label}</b>
+          <span class="f">${c.f} MHz</span><button data-id="${id}" title="Fjern">×</button></span>`; }).join("")
+    : `<span class="small muted">Ingen faste kanaler.</span>`;
+}
+$("#locked").addEventListener("click", e => {
+  const b = e.target.closest("button[data-id]"); if (!b) return;
+  locked = locked.filter(x => x !== b.dataset.id); store("ch_locked", locked); renderLocked(); run();
+});
+
+/* ---------- Beregning ---------- */
+function minGap(set) {
+  const fs = set.map(c => c.f).sort((a, b) => a - b);
+  let m = Infinity;
+  for (let i = 1; i < fs.length; i++) m = Math.min(m, fs[i] - fs[i - 1]);
+  return m;
+}
+function imdHits(set) {
+  const hits = [];
+  for (let i = 0; i < set.length; i++) for (let j = 0; j < set.length; j++) {
+    if (i === j) continue;
+    const p = 2 * set[i].f - set[j].f;
+    for (let k = 0; k < set.length; k++) {
+      if (k === i || k === j) continue;
+      if (Math.abs(p - set[k].f) <= IMD_WIN) hits.push({ a: set[i], b: set[j], victim: set[k], p });
+    }
+  }
+  return hits;
+}
+function score(set, useImd) {
+  const g = minGap(set);
+  const sumNear = set.reduce((s, c) => s + Math.min(...set.filter(o => o !== c).map(o => Math.abs(o.f - c.f))), 0);
+  return g - (useImd ? IMD_PENALTY * imdHits(set).length : 0) + sumNear * 0.001;
+}
+
+function plan(n, pool, fixed, useImd) {
+  const sameF = (set, c) => set.some(s => s.f === c.f);
+  const greedy = (start) => {
+    const set = [...start];
+    while (set.length < n) {
+      let best = null, bestD = -1;
+      for (const c of pool) {
+        if (sameF(set, c)) continue;
+        const d = Math.min(...set.map(s => Math.abs(s.f - c.f)));
+        if (d > bestD) { bestD = d; best = c; }
+      }
+      if (!best) break;
+      set.push(best);
+    }
+    return set;
+  };
+  const improve = (set) => {
+    let cur = set, curS = score(cur, useImd), better = true;
+    while (better) {
+      better = false;
+      for (let i = fixed.length; i < cur.length; i++) {
+        for (const c of pool) {
+          const rest = cur.filter((_, k) => k !== i);
+          if (sameF(rest, c)) continue;
+          const cand = [...rest.slice(0, i), c, ...rest.slice(i)];
+          const s = score(cand, useImd);
+          if (s > curS + 1e-9) { cur = cand; curS = s; better = true; }
+        }
+      }
+    }
+    return cur;
+  };
+  const starts = fixed.length ? [fixed] : pool.map(c => [c]);
+  let best = null, bestS = -Infinity;
+  for (const st of starts) {
+    const s0 = greedy(st);
+    if (s0.length < 2) { if (!best) best = s0; continue; }
+    const s1 = improve(s0), sc = score(s1, useImd);
+    if (sc > bestS) { bestS = sc; best = s1; }
+  }
+  return best || [];
+}
+
+let lastSet = [];
+function run() {
+  const n = Math.max(+pilotsSel.value, locked.length);
+  store("ch_pilots", +pilotsSel.value);
+  const fixed = locked.map(id => byId[id]);
+  const seen = new Set();
+  const pool = ALL.filter(c => bandsOn.has(c.band)).filter(c => !seen.has(c.f) && seen.add(c.f));
+  const useImd = $("#imd").checked;
+  const set = plan(n, pool, fixed, useImd).slice().sort((a, b) => a.f - b.f);
+  lastSet = set;
+
+  if (set.length < n) {
+    $("#out").innerHTML = `<div class="note bad">Det finnes ikke nok ulike kanaler i de valgte båndene for ${n} piloter.</div>`;
+  } else {
+    $("#out").innerHTML = `<table class="t"><tr><th>Pilot</th><th>Kanal</th><th>Nærmeste nabo</th></tr>` +
+      set.map((c, i) => {
+        const near = Math.min(...set.filter(o => o !== c).map(o => Math.abs(o.f - c.f)));
+        const fx = locked.includes(c.id) ? ` <span class="tag">fast</span>` : "";
+        return `<tr><td>${i + 1}</td><td>${chBadge(c, locked.includes(c.id) ? "user" : "")}${fx}</td><td class="num" style="color:${near < 35 ? "var(--warn)" : "inherit"}">${fmt(near)} MHz</td></tr>`;
+      }).join("") + `</table>`;
+  }
+
+  const g = set.length > 1 ? minGap(set) : NaN;
+  const hits = set.length > 2 ? imdHits(set) : [];
+  const gClass = g >= 60 ? "good" : g >= 35 ? "" : "warn";
+  const gText = g >= 60 ? "Svært god avstand." : g >= 35 ? "Grei avstand – hold litt avstand til hverandre på bakken."
+    : "Tett – forvent noe forstyrrelse når pilotene står nær hverandre. Vurder færre piloter eller flere bånd.";
+  const victims = [...new Set(hits.map(h => h.victim.label))];
+  $("#summary").innerHTML = (Number.isFinite(g) ? `<div class="note ${gClass}">Minste avstand: <strong>${fmt(g)} MHz</strong>. ${gText}</div>` : "") +
+    (set.length > 2 ? (hits.length
+      ? `<div class="note warn">Intermodulasjon: ${hits.length} treff – kan gi støy på <strong>${victims.join(", ")}</strong>.
+         <span class="small muted">F.eks. ${hits[0].a.label} og ${hits[0].b.label} → ${fmt(hits[0].p)} MHz, nær ${hits[0].victim.label}.</span></div>`
+      : `<div class="note good">Ingen intermodulasjonstreff innenfor ±${IMD_WIN} MHz.</div>`) : "");
+
+  drawAxis(set, hits);
+}
+
+function drawAxis(set, hits) {
+  if (!set.length) { $("#drawing").innerHTML = ""; return; }
+  const fs = set.map(c => c.f);
+  const a = Math.min(...fs) - 30, b = Math.max(...fs) + 30;
+  const X = f => 20 + (f - a) / (b - a) * 600;
+  let s = `<svg viewBox="0 0 640 110" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="11">
+    <line x1="20" y1="60" x2="620" y2="60" stroke="#2a313c"/>`;
+  for (const h of hits) s += `<line x1="${X(h.p)}" y1="40" x2="${X(h.p)}" y2="80" stroke="#f5c451" stroke-dasharray="2 2"/>`;
+  set.forEach((c, i) => {
+    const x = X(c.f);
+    s += `<rect x="${x - 12.5 * 600 / (b - a)}" y="44" width="${25 * 600 / (b - a)}" height="32" fill="${BANDS[c.band].color}" opacity=".22"/>
+      <line x1="${x}" y1="40" x2="${x}" y2="80" stroke="${BANDS[c.band].color}" stroke-width="2.5"/>
+      <text x="${x}" y="32" fill="#e6e9ee" text-anchor="middle" font-weight="600">${c.label}</text>
+      <text x="${x}" y="94" fill="#9aa4b2" text-anchor="middle">${c.f}</text>`;
+    if (i > 0) {
+      const xm = (X(set[i - 1].f) + x) / 2;
+      s += `<text x="${xm}" y="108" fill="#ffb37f" text-anchor="middle">↔ ${fmt(c.f - set[i - 1].f)}</text>`;
+    }
+  });
+  $("#drawing").innerHTML = s + `</svg>`;
+}
+
+$("#copy").addEventListener("click", async () => {
+  const txt = lastSet.map((c, i) => `Pilot ${i + 1}: ${c.label} (${c.f} MHz)`).join("\n");
+  try { await navigator.clipboard.writeText(txt); $("#copied").textContent = " Kopiert!"; }
+  catch (e) { $("#copied").textContent = " Kunne ikke kopiere automatisk."; }
+  setTimeout(() => $("#copied").textContent = "", 2000);
+});
+pilotsSel.addEventListener("change", run);
+$("#imd").addEventListener("change", run);
+
+renderBandChecks(); fillLockCh(); renderLocked(); run();
+</script>
+</body>
+</html>

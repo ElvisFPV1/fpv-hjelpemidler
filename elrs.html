@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELRS-firmware – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  progress { width: 100%; height: 14px; accent-color: var(--accent); }
+  .big-title { font-size: 20px; font-weight: 700; margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ELRS-firmware: les ut innstillingene</h1>
+  <p class="lead">En ExpressLRS-firmware inneholder mer enn selve programmet: bindings-ID (UID), Wi-Fi-innstillinger,
+    frekvensområde og hele pinne-oppsettet for mottakeren eller senderen. Her kan du se alt dette – enten fra en
+    .bin-fil, eller ved å lese firmwaren rett ut av en mottaker.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <ul>
+        <li>Produktnavn, target, versjon og prosessor.</li>
+        <li>UID og om den stemmer med <em>din</em> bindingsfrase.</li>
+        <li>Wi-Fi-navn og -passord som er bakt inn, og regulatorisk område (868/915 MHz …).</li>
+        <li>Maskinvare-oppsettet (layout) som JSON.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Når er den nyttig?</h3>
+      <ul>
+        <li>Du har kjøpt en brukt mottaker og vil vite hva som er på den.</li>
+        <li>Du lurer på om mottakeren er bundet med riktig frase.</li>
+        <li>Du vil ta backup av firmwaren før du flasher noe nytt.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>A. Fra fil</h2>
+      <div class="drop" id="drop">
+        <strong>Slipp ELRS-firmware her</strong><br><span class="small">.bin, .bin.gz eller full flash-dump</span><br>
+        <label class="btn filebtn">Velg fil<input type="file" id="file" accept=".bin,.gz,application/octet-stream" hidden></label>
+      </div>
+      <p class="small muted">Filen leses bare i nettleseren din – den lastes ikke opp noe sted.</p>
+    </div>
+
+    <div class="panel">
+      <h2>B. Les fra mottaker</h2>
+      <div class="field">
+        <label for="mode">Tilkobling</label>
+        <select id="mode">
+          <option value="bf">Via flygekontrolleren (Betaflight passthrough)</option>
+          <option value="uart">USB-UART-adapter (FTDI/CP2102) – mottaker i boot-modus</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="baud">Hastighet</label>
+        <select id="baud"><option>460800</option><option selected>420000</option><option>230400</option><option>115200</option></select>
+        <span class="hint">420000 fungerer for de fleste via Betaflight. Prøv lavere ved feil.</span>
+      </div>
+      <div class="toolbar">
+        <button id="readDev">Les firmware</button>
+        <span class="small muted" id="devStatus"></span>
+      </div>
+      <progress id="prog" value="0" max="1" class="hidden"></progress>
+      <details style="margin-top:8px">
+        <summary class="small muted" style="cursor:pointer">Slik gjør du det</summary>
+        <p class="small"><strong>Via Betaflight:</strong> Koble dronen til PC-en med USB (batteri er ikke nødvendig for de fleste).
+          Lukk Betaflight-appen. Mottakeren må være satt opp som seriell mottaker (CRSF). Verktøyet finner riktig UART selv.</p>
+        <p class="small"><strong>Via USB-UART:</strong> Koble TX→RX, RX→TX, 5V og GND. Hold boot-knappen inne mens du gir strøm.</p>
+        <p class="small">Lesing tar ca. 30 s – 3 min avhengig av flash-størrelse. Krever Chrome eller Edge på PC/Mac.
+          Fungerer for ESP-baserte mottakere (ikke STM32/SPI-mottakere bygd inn i FC-en).</p>
+      </details>
+      <pre class="out hidden" id="devLog" style="max-height:140px;margin-top:8px"></pre>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="resultPanel" style="margin-top:16px">
+    <div class="big-title" id="rTitle"></div>
+    <div id="rNotes"></div>
+    <div class="calc">
+      <div>
+        <h3>Enhet</h3>
+        <dl class="kv" id="rInfo"></dl>
+        <h3>Binding</h3>
+        <dl class="kv" id="rBind"></dl>
+        <div class="row" style="margin-top:10px">
+          <input type="text" id="phrase" placeholder="Skriv bindingsfrasen din for å sjekke">
+        </div>
+        <div id="phraseResult" class="small" style="margin-top:6px"></div>
+      </div>
+      <div>
+        <h3>Andre innstillinger (defines)</h3>
+        <dl class="kv" id="rDefs"></dl>
+        <h3>Maskinvare-oppsett (layout)</h3>
+        <pre class="out" id="rLayout"></pre>
+        <div class="toolbar">
+          <button class="ghost" id="copyLayout">Kopier layout</button>
+          <button class="ghost hidden" id="dlBin">Last ned lest firmware (.bin)</button>
+          <span class="small muted" id="cpStatus"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/elrs-parser.js"></script>
+<script>
+let current = null, readBin = null;
+const esc = s => String(s ?? "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const row = (k, v) => v === undefined || v === null || v === "" ? "" : `<dt>${k}</dt><dd>${esc(v)}</dd>`;
+const hex = a => a.map(x => x.toString(16).padStart(2, "0")).join(" ").toUpperCase();
+
+async function show(bytes, fileName) {
+  $("#resultPanel").classList.remove("hidden");
+  try {
+    const r = await ELRS.parse(bytes);
+    current = r;
+    $("#rTitle").textContent = r.product || r.target || fileName || "ELRS-firmware";
+    const notes = [...r.notes];
+    if (!r.configFound) notes.push("Fant ingen innstillingsblokk etter firmwaren. Dette er trolig en ren firmware fra ELRS (uten innstillinger), eller en eldre versjon.");
+    $("#rNotes").innerHTML = notes.map(n => `<div class="note">${esc(n)}</div>`).join("");
+    $("#rInfo").innerHTML = row("Type", r.deviceType) + row("Prosessor", r.chip) + row("Radio", r.radio) +
+      row("Target", r.target) + row("Tidligere target", r.priorTarget) + row("Versjon", r.version) + row("Commit", r.commit) +
+      row("Lua-navn", r.luaName) + row("Filstørrelse", fmt(r.size / 1024, 0) + " KB");
+    const d = r.defines || {};
+    const uid = Array.isArray(d.uid) ? d.uid : null;
+    $("#rBind").innerHTML = uid
+      ? row("UID (hex)", hex(uid)) + row("UID (tall)", uid.join(",")) + row("Regulatorisk område", r.domainName)
+      : `<dt>UID</dt><dd>Ingen bindingsfrase er bakt inn</dd>` + row("Regulatorisk område", r.domainName);
+    $("#phrase").disabled = !uid;
+    checkPhrase();
+    const skip = new Set(["uid", "domain"]);
+    const labels = { "wifi-ssid": "Wi-Fi-nettverk (hjemme)", "wifi-password": "Wi-Fi-passord", "wifi-on-interval": "Wi-Fi starter etter (s)",
+      "rcvr-uart-baud": "Mottaker-baud", "tlm-interval": "Telemetri-intervall (ms)", "fan-runtime": "Vifte min. tid (s)",
+      "lock-on-first-connection": "Lås til første modell", "is-airport": "AirPort-modus", "airport-uart-baud": "AirPort-baud",
+      "flash-discriminator": "Flash-ID" };
+    let defs = Object.entries(d).filter(([k]) => !skip.has(k)).map(([k, v]) => row(labels[k] || k, typeof v === "object" ? JSON.stringify(v) : v)).join("");
+    if (r.hotspot && r.hotspot.ssid) defs += row("Hotspot-navn", r.hotspot.ssid) + row("Hotspot-passord", r.hotspot.password);
+    if (r.definesRaw) defs += row("Rå defines", r.definesRaw);
+    $("#rDefs").innerHTML = defs || `<dt>–</dt><dd>Ingen</dd>`;
+    $("#rLayout").textContent = r.layout ? JSON.stringify(r.layout, null, 2) : (r.layoutRaw || "(ingen layout funnet)");
+  } catch (e) {
+    current = null;
+    $("#rTitle").textContent = "Kunne ikke lese filen";
+    $("#rNotes").innerHTML = `<div class="note bad">${esc(e.message)}</div>`;
+    ["#rInfo", "#rBind", "#rDefs"].forEach(s => $(s).innerHTML = ""); $("#rLayout").textContent = "";
+  }
+  $("#dlBin").classList.toggle("hidden", !readBin);
+  $("#resultPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function checkPhrase() {
+  const p = $("#phrase").value, uid = current && current.defines && current.defines.uid;
+  if (!p || !uid) { $("#phraseResult").textContent = ""; return; }
+  const calc = ELRS.uidFromPhrase(p);
+  const ok = calc.every((v, i) => v === uid[i]);
+  $("#phraseResult").innerHTML = ok
+    ? `<span class="add">✓ Riktig – frasen gir nøyaktig denne UID-en.</span>`
+    : `<span class="del" style="text-decoration:none">✕ Stemmer ikke.</span> <span class="muted">Frasen gir ${hex(calc)}.</span>`;
+}
+
+async function onFile(f) { readBin = null; show(new Uint8Array(await f.arrayBuffer()), f.name); }
+dropZone($("#drop"), onFile);
+$("#file").onchange = e => e.target.files[0] && onFile(e.target.files[0]);
+$("#phrase").addEventListener("input", checkPhrase);
+$("#copyLayout").onclick = () => copyText($("#rLayout").textContent, $("#cpStatus"));
+$("#dlBin").onclick = () => readBin && download(`elrs-backup_${new Date().toISOString().slice(0, 10)}.bin`, new Blob([readBin]));
+
+/* ---------- Lesing fra enhet ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const devLog = t => { const el = $("#devLog"); el.classList.remove("hidden"); el.textContent += t + "\n"; el.scrollTop = el.scrollHeight; };
+function crc8d5(bytes) {
+  let crc = 0;
+  for (const b of bytes) { crc ^= b; for (let i = 0; i < 8; i++) crc = crc & 0x80 ? ((crc << 1) ^ 0xd5) & 0xff : (crc << 1) & 0xff; }
+  return crc;
+}
+function bootloaderSeq(key) { // samme som ELRS bootloader.py
+  const p = [0xec, 0x04, 0x32, 0x62, 0x6c, ...new TextEncoder().encode(key)];
+  p[1] += key.length;
+  return new Uint8Array([...p, crc8d5(p.slice(2))]);
+}
+
+async function bfPassthrough(port, baud) {
+  await port.open({ baudRate: 115200 });
+  const w = port.writable.getWriter(), rd = port.readable.getReader();
+  let buf = ""; let alive = true;
+  (async () => { const dec = new TextDecoder(); try { while (alive) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value); } } catch (e) {} })();
+  const send = async s => { buf = ""; await w.write(new TextEncoder().encode(s)); };
+  const waitFor = async (re, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (re.test(buf)) return buf; await sleep(50); } return buf; };
+  try {
+    await send("#"); let r = await waitFor(/# $/, 2500);
+    if (!/#/.test(r)) throw new Error("Fikk ikke kontakt med Betaflight CLI. Lukk Betaflight-appen og prøv igjen.");
+    await send("serial\n"); r = await waitFor(/\n# $/, 3000);
+    let idx = null;
+    for (const m of r.matchAll(/serial\s+((?:UART)?\d+)\s+(\d+)\s/g)) if (+m[2] & 64) { idx = m[1]; break; }
+    if (idx === null) throw new Error("Fant ingen UART satt opp som seriell mottaker i Betaflight.");
+    devLog(`Mottaker funnet på serieport ${idx}. Starter passthrough på ${baud} baud …`);
+    await send(`serialpassthrough ${idx} ${baud}\n`);
+    await sleep(300);
+  } finally {
+    alive = false; try { await rd.cancel(); } catch (e) {} rd.releaseLock(); w.releaseLock(); await port.close();
+  }
+}
+
+async function resetElrsToBootloader(port, baud, key) {
+  await port.open({ baudRate: baud });
+  const w = port.writable.getWriter();
+  await w.write(new Uint8Array([0x07, 0x07, 0x12, 0x20, ...Array(32).fill(0x55)]));
+  await sleep(200);
+  await w.write(bootloaderSeq(key));
+  await sleep(600);
+  w.releaseLock(); await port.close();
+}
+
+$("#readDev").onclick = async () => {
+  if (!hasSerial()) { $("#devStatus").textContent = "Krever Chrome eller Edge på PC/Mac."; return; }
+  const mode = $("#mode").value, baud = +$("#baud").value;
+  let port;
+  try { port = await navigator.serial.requestPort(); } catch (e) { return; }
+  $("#readDev").disabled = true; $("#devLog").textContent = "";
+  const prog = $("#prog");
+  try {
+    $("#devStatus").textContent = "Laster esptool …";
+    const { ESPLoader, Transport } = await import("https://cdn.jsdelivr.net/npm/esptool-js@0.5.7/+esm");
+    let romBaud = 115200, before = "default_reset";
+    if (mode === "bf") {
+      await bfPassthrough(port, baud);
+      await resetElrsToBootloader(port, baud, "ESP82"); // nøkkelen ignoreres av ESP32-mottakere
+      romBaud = baud; before = "no_reset";
+    } else {
+      before = "no_reset"; romBaud = 115200;
+    }
+    $("#devStatus").textContent = "Kobler til ESP-brikken …";
+    const transport = new Transport(port, false);
+    const term = { clean() {}, writeLine: devLog, write: devLog };
+    const loader = new ESPLoader({ transport, baudrate: mode === "bf" ? baud : baud, romBaudrate: romBaud, terminal: term });
+    const chip = await loader.main(before);
+    devLog("Brikke: " + chip);
+    let kb = 0; try { kb = await loader.getFlashSize(); } catch (e) {}
+    const size = (kb || (/8266|8285/.test(chip) ? 1024 : 4096)) * 1024;
+    devLog(`Leser ${size / 1024} KB flash …`);
+    prog.classList.remove("hidden"); prog.max = size; prog.value = 0;
+    $("#devStatus").textContent = "Leser … ikke koble fra.";
+    const data = await loader.readFlash(0, size, (pkt, progress, total) => { prog.value = progress; });
+    try { await loader.after("hard_reset"); } catch (e) {}
+    try { await transport.disconnect(); } catch (e) {}
+    readBin = data;
+    $("#devStatus").textContent = "Ferdig! Koble fra og til strøm for å starte mottakeren normalt.";
+    show(data, "Lest fra enhet");
+  } catch (e) {
+    devLog("Feil: " + (e.message || e));
+    $("#devStatus").textContent = "Lesing feilet – se loggen. Prøv lavere hastighet, eller koble fra og til USB.";
+    try { await port.close(); } catch (x) {}
+  } finally {
+    $("#readDev").disabled = false;
+  }
+};
+</script>
+</body>
+</html>

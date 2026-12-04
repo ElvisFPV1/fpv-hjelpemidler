@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSD-font og logo – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .editor { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+  canvas { image-rendering: pixelated; display: block; border-radius: 6px; }
+  #grid { cursor: pointer; max-width: 100%; }
+  #glyph { cursor: crosshair; touch-action: none; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .tools .chip.on { background: var(--accent); color: #1a0f05; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; border: 1px solid var(--line); }
+  .charinfo { font-family: var(--mono); font-size: 14px; color: var(--muted); }
+  #logoPrev { width: 100%; max-width: 576px; background: #6b6b6b; cursor: crosshair; touch-action: none; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  @media (max-width: 900px) { .editor { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>OSD-font og oppstartslogo</h1>
+  <p class="lead">Analog OSD (MAX7456 og lignende) tegner tekst og symboler med en <em>font</em>: 256 små bilder på 12×18 piksler,
+    hver med svart, hvit eller gjennomsiktig. Her kan du endre tegn, lage din egen oppstartslogo fra et bilde, og lagre
+    fonten som en <span class="mono">.mcm</span>-fil du laster opp i Betaflight.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva kan du gjøre?</h3>
+      <ul>
+        <li>Velge en av Betaflights fonter som utgangspunkt.</li>
+        <li>Tegne om enkelttegn (f.eks. tydeligere tall eller batterisymbol).</li>
+        <li>Lage oppstartslogo (288×72 piksler) fra PNG/JPG – med navnet ditt eller callsign.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Slik får du den inn på dronen</h3>
+      <ol class="steps">
+        <li>Lagre som <span class="mono">.mcm</span> her.</li>
+        <li>I Betaflight-appen: OSD-fanen → «Font Manager» → «Open Font File» → velg filen.</li>
+        <li>Trykk «Upload Font». Dronen må ha strøm fra batteri for at OSD-brikken skal ta imot.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="toolbar">
+      <label class="small muted">Start fra:</label>
+      <select id="preset" style="width:auto">
+        <option value="default">Betaflight – default</option><option value="betaflight">Betaflight</option>
+        <option value="bold">Bold</option><option value="clarity">Clarity</option><option value="digital">Digital</option>
+        <option value="extra_large">Extra large</option><option value="impact">Impact</option>
+        <option value="impact_mini">Impact mini</option><option value="large">Large</option><option value="vision">Vision</option>
+        <option value="blank">Tom font</option>
+      </select>
+      <label class="btn ghost filebtn" style="margin:0;background:var(--panel-2);color:var(--text);border:1px solid var(--line)">Åpne .mcm<input type="file" id="open" accept=".mcm" hidden></label>
+      <span style="flex:1"></span>
+      <button id="saveMcm">💾 Lagre som .mcm</button>
+    </div>
+
+    <div class="editor">
+      <div>
+        <canvas id="grid" width="384" height="576"></canvas>
+        <p class="small muted">Klikk på et tegn for å redigere det. Grått = gjennomsiktig (videobildet synes).
+          Tegn 160–255 er oppstartslogoen.</p>
+      </div>
+      <div>
+        <div class="charinfo" id="charInfo"></div>
+        <div class="tools" id="colors">
+          <span class="chip on" data-c="2"><span class="swatch" style="background:#fff"></span>Hvit</span>
+          <span class="chip" data-c="0"><span class="swatch" style="background:#000"></span>Svart</span>
+          <span class="chip" data-c="1"><span class="swatch" style="background:#808080"></span>Gjennomsiktig</span>
+        </div>
+        <div class="tools" id="tools">
+          <span class="chip on" data-t="pen">✏️ Blyant</span>
+          <span class="chip" data-t="fill">🪣 Fyll</span>
+          <span class="chip" data-t="line">／ Linje</span>
+          <span class="chip" data-t="rect">▭ Firkant</span>
+        </div>
+        <canvas id="glyph" width="240" height="360"></canvas>
+        <div class="tools">
+          <button class="ghost" data-a="undo">↶ Angre</button>
+          <button class="ghost" data-a="redo">↷ Gjør om</button>
+          <button class="ghost" data-a="invert">Inverter</button>
+          <button class="ghost" data-a="clear">Tøm</button>
+          <button class="ghost" data-a="copy">Kopier</button>
+          <button class="ghost" data-a="paste">Lim inn</button>
+        </div>
+        <div class="tools">
+          <button class="ghost" data-a="up">↑</button><button class="ghost" data-a="down">↓</button>
+          <button class="ghost" data-a="left">←</button><button class="ghost" data-a="right">→</button>
+          <span class="small muted" style="align-self:center">Flytt tegnet én piksel</span>
+        </div>
+        <p class="small muted">Tips: Høyreklikk tegner med gjennomsiktig. En svart kant rundt hvite streker gjør teksten lettere å lese over lyst bilde.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Oppstartslogo fra bilde</h2>
+    <p class="muted" style="margin-top:-4px">Logoen vises når dronen starter. Den er 288×72 piksler (24×4 tegn) og kan bare ha svart, hvit og gjennomsiktig.
+      Enkle logoer med tykke streker og høy kontrast blir best.</p>
+    <div class="calc">
+      <div>
+        <div class="drop" id="logoDrop">
+          <strong>Slipp et bilde her</strong> (PNG, JPG, BMP)<br>
+          <label class="btn filebtn">Velg bilde<input type="file" id="logoFile" accept="image/*" hidden></label>
+        </div>
+        <div class="field" style="margin-top:12px">
+          <label>Fargemodus</label>
+          <select id="lmode">
+            <option value="3">Svart, hvit og gjennomsiktig (mørkt → svart, lyst → hvitt, midt → gjennomsiktig)</option>
+            <option value="wt">Hvitt på gjennomsiktig (lyst → hvitt, resten gjennomsiktig)</option>
+            <option value="wb">Hvitt med svart kant (lettest å lese)</option>
+            <option value="bw">Bare svart og hvitt</option>
+          </select>
+        </div>
+        <div class="field"><label>Lysstyrke-grense: <span id="thV"></span></label><input type="range" id="th" min="10" max="245" value="128"></div>
+        <div class="field"><label>Bredde på «gjennomsiktig»-sone: <span id="bandV"></span></label><input type="range" id="band" min="0" max="200" value="80"></div>
+        <label class="check"><input type="checkbox" id="linv"> Inverter bildet</label>
+        <label class="check"><input type="checkbox" id="lalpha" checked> Gjennomsiktige områder i PNG blir gjennomsiktige</label>
+        <div class="field"><label>Tilpasning</label>
+          <select id="lfit"><option value="contain">Hele bildet synes</option><option value="cover">Fyll hele logoen (beskjær)</option><option value="stretch">Strekk</option></select></div>
+      </div>
+      <div>
+        <canvas id="logoPrev" width="288" height="72"></canvas>
+        <p class="small muted">Du kan tegne direkte i forhåndsvisningen med fargen og blyanten valgt over.</p>
+        <div class="toolbar">
+          <button id="logoApply">Legg logoen inn i fonten</button>
+          <button class="ghost" id="logoBmp">Last ned BMP</button>
+          <label class="btn ghost filebtn" style="margin:0;background:var(--panel-2);color:var(--text);border:1px solid var(--line)">Importer BMP<input type="file" id="bmpIn" accept=".bmp,.png" hidden></label>
+          <button class="ghost" id="logoFromFont">Hent logo fra fonten</button>
+          <span class="small muted" id="logoStatus"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+/* ---------- Font-modell: 256 tegn × 12×18 piksler. 0 = svart, 1 = gjennomsiktig, 2 = hvit ---------- */
+const W = 12, H = 18, N = 256, PX = W * H;
+let font = new Uint8Array(N * PX).fill(1);
+let cur = 0x30, color = 2, tool = "pen", clip = null;
+const undo = [], redo = [];
+const COLORS = ["#000000", "#808080", "#ffffff"];
+
+function parseMcm(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines[0] !== "MAX7456") throw new Error("Ikke en MAX7456 .mcm-fil (første linje må være MAX7456).");
+  const data = lines.slice(1);
+  if (data.length < N * 64) throw new Error("Filen er for kort – forventet 256 tegn.");
+  const f = new Uint8Array(N * PX);
+  for (let c = 0; c < N; c++) for (let b = 0; b < 54; b++) {
+    const byte = data[c * 64 + b];
+    for (let p = 0; p < 4; p++) {
+      const v = parseInt(byte.substr(p * 2, 2), 2);
+      f[c * PX + b * 4 + p] = v === 0 ? 0 : v === 2 ? 2 : 1;
+    }
+  }
+  return f;
+}
+function toMcm(f) {
+  const out = ["MAX7456"];
+  const code = ["00", "01", "10"];
+  for (let c = 0; c < N; c++) {
+    for (let b = 0; b < 54; b++) {
+      let s = ""; for (let p = 0; p < 4; p++) s += code[f[c * PX + b * 4 + p]]; out.push(s);
+    }
+    for (let i = 0; i < 10; i++) out.push("01010101");
+  }
+  return out.join("\r\n") + "\r\n";
+}
+
+/* ---------- Tegning av rutenett og tegn ---------- */
+const grid = $("#grid"), gctx = grid.getContext("2d");
+const glyph = $("#glyph"), cctx = glyph.getContext("2d");
+const Z = 20;
+function drawCharTo(ctx, c, x0, y0, s) {
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    ctx.fillStyle = COLORS[font[c * PX + y * W + x]]; ctx.fillRect(x0 + x * s, y0 + y * s, s, s);
+  }
+}
+function drawGrid() {
+  for (let c = 0; c < N; c++) drawCharTo(gctx, c, (c % 16) * 24, Math.floor(c / 16) * 36, 2);
+  gctx.strokeStyle = "rgba(0,0,0,.35)"; gctx.lineWidth = 1;
+  for (let i = 0; i <= 16; i++) {
+    gctx.beginPath(); gctx.moveTo(i * 24 + .5, 0); gctx.lineTo(i * 24 + .5, 576); gctx.stroke();
+    gctx.beginPath(); gctx.moveTo(0, i * 36 + .5); gctx.lineTo(384, i * 36 + .5); gctx.stroke();
+  }
+  gctx.strokeStyle = "#ff8a3d"; gctx.lineWidth = 2;
+  gctx.strokeRect((cur % 16) * 24 + 1, Math.floor(cur / 16) * 36 + 1, 22, 34);
+}
+function drawGlyph(preview) {
+  drawCharTo(cctx, cur, 0, 0, Z);
+  if (preview) for (const [x, y] of preview) { cctx.fillStyle = COLORS[color]; cctx.globalAlpha = .7; cctx.fillRect(x * Z, y * Z, Z, Z); cctx.globalAlpha = 1; }
+  cctx.strokeStyle = "rgba(255,138,61,.25)";
+  for (let x = 0; x <= W; x++) { cctx.beginPath(); cctx.moveTo(x * Z + .5, 0); cctx.lineTo(x * Z + .5, H * Z); cctx.stroke(); }
+  for (let y = 0; y <= H; y++) { cctx.beginPath(); cctx.moveTo(0, y * Z + .5); cctx.lineTo(W * Z, y * Z + .5); cctx.stroke(); }
+  const ch = cur >= 32 && cur < 127 ? ` «${String.fromCharCode(cur)}»` : "";
+  $("#charInfo").textContent = `Tegn ${cur} (0x${cur.toString(16).toUpperCase().padStart(2, "0")})${ch}${cur >= 160 ? " – del av logoen" : ""}`;
+}
+const redraw = () => { drawGrid(); drawGlyph(); };
+
+/* ---------- Angre ---------- */
+function snapshot() { undo.push({ c: cur, d: font.slice(cur * PX, cur * PX + PX) }); if (undo.length > 200) undo.shift(); redo.length = 0; }
+function restore(from, to) {
+  const s = from.pop(); if (!s) return;
+  to.push({ c: s.c, d: font.slice(s.c * PX, s.c * PX + PX) });
+  font.set(s.d, s.c * PX); cur = s.c; redraw();
+}
+
+/* ---------- Verktøy ---------- */
+const setPx = (x, y, v) => { if (x >= 0 && y >= 0 && x < W && y < H) font[cur * PX + y * W + x] = v; };
+function linePts(x0, y0, x1, y1) {
+  const pts = []; const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let e = dx + dy;
+  for (;;) { pts.push([x0, y0]); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+  return pts;
+}
+function rectPts(x0, y0, x1, y1) {
+  const pts = [];
+  for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) { pts.push([x, y0], [x, y1]); }
+  for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) { pts.push([x0, y], [x1, y]); }
+  return pts;
+}
+function flood(x, y, v) {
+  const target = font[cur * PX + y * W + x]; if (target === v) return;
+  const st = [[x, y]];
+  while (st.length) {
+    const [a, b] = st.pop();
+    if (a < 0 || b < 0 || a >= W || b >= H || font[cur * PX + b * W + a] !== target) continue;
+    font[cur * PX + b * W + a] = v; st.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]);
+  }
+}
+let drag = null;
+const cellOf = e => { const r = glyph.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * W), Math.floor((e.clientY - r.top) / r.height * H)]; };
+glyph.addEventListener("contextmenu", e => e.preventDefault());
+glyph.addEventListener("pointerdown", e => {
+  glyph.setPointerCapture(e.pointerId);
+  const [x, y] = cellOf(e), v = e.button === 2 ? 1 : color;
+  snapshot();
+  if (tool === "fill") { flood(x, y, v); redraw(); return; }
+  drag = { x, y, v, last: [x, y] };
+  if (tool === "pen") { setPx(x, y, v); drawGlyph(); }
+});
+glyph.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const [x, y] = cellOf(e);
+  if (tool === "pen") { linePts(...drag.last, x, y).forEach(p => setPx(...p, drag.v)); drag.last = [x, y]; drawGlyph(); }
+  else { const pts = tool === "line" ? linePts(drag.x, drag.y, x, y) : rectPts(drag.x, drag.y, x, y); drawGlyph(pts); }
+});
+glyph.addEventListener("pointerup", e => {
+  if (!drag) return;
+  const [x, y] = cellOf(e);
+  if (tool === "line") linePts(drag.x, drag.y, x, y).forEach(p => setPx(...p, drag.v));
+  if (tool === "rect") rectPts(drag.x, drag.y, x, y).forEach(p => setPx(...p, drag.v));
+  drag = null; redraw();
+});
+grid.addEventListener("click", e => {
+  const r = grid.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * 16), y = Math.floor((e.clientY - r.top) / r.height * 16);
+  cur = y * 16 + x; redraw();
+});
+$("#colors").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; color = +c.dataset.c; $$("#colors .chip").forEach(x => x.classList.toggle("on", x === c)); });
+$("#tools").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; tool = c.dataset.t; $$("#tools .chip").forEach(x => x.classList.toggle("on", x === c)); });
+$$("[data-a]").forEach(b => b.addEventListener("click", () => {
+  const a = b.dataset.a, base = cur * PX, g = font.slice(base, base + PX);
+  if (a === "undo") return restore(undo, redo);
+  if (a === "redo") return restore(redo, undo);
+  if (a === "copy") { clip = g; return; }
+  snapshot();
+  if (a === "paste" && clip) font.set(clip, base);
+  if (a === "clear") font.fill(1, base, base + PX);
+  if (a === "invert") for (let i = 0; i < PX; i++) font[base + i] = g[i] === 0 ? 2 : g[i] === 2 ? 0 : 1;
+  const shift = { up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0] }[a];
+  if (shift) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sx = x + shift[0], sy = y + shift[1];
+    font[base + y * W + x] = sx >= 0 && sy >= 0 && sx < W && sy < H ? g[sy * W + sx] : 1;
+  }
+  redraw();
+}));
+
+/* ---------- Laste og lagre ---------- */
+async function loadPreset(name) {
+  if (name === "blank") { font = new Uint8Array(N * PX).fill(1); redraw(); return; }
+  try { font = parseMcm(await (await fetch(`assets/fonts/${name}.mcm`)).text()); redraw(); }
+  catch (e) { alert("Kunne ikke laste fonten: " + e.message); }
+}
+$("#preset").onchange = e => { undo.length = 0; loadPreset(e.target.value); };
+$("#open").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { font = parseMcm(await f.text()); undo.length = 0; redraw(); } catch (err) { alert(err.message); }
+  e.target.value = "";
+};
+$("#saveMcm").onclick = () => download("min-font.mcm", toMcm(font));
+
+/* ---------- Logo ---------- */
+const LW = 288, LH = 72;
+const lprev = $("#logoPrev"), lctx = lprev.getContext("2d");
+let logo = new Uint8Array(LW * LH).fill(1), srcImg = null;
+function drawLogo() {
+  const img = lctx.createImageData(LW, LH);
+  const rgb = [[0, 0, 0], [107, 107, 107], [255, 255, 255]];
+  for (let i = 0; i < LW * LH; i++) { const c = rgb[logo[i]]; img.data.set([...c, 255], i * 4); }
+  lctx.putImageData(img, 0, 0);
+}
+function processLogo() {
+  $("#thV").textContent = $("#th").value; $("#bandV").textContent = $("#band").value;
+  if (!srcImg) return;
+  const c = document.createElement("canvas"); c.width = LW; c.height = LH;
+  const x = c.getContext("2d"); x.clearRect(0, 0, LW, LH);
+  const fit = $("#lfit").value, iw = srcImg.width, ih = srcImg.height;
+  let dw = LW, dh = LH;
+  if (fit !== "stretch") { const s = fit === "contain" ? Math.min(LW / iw, LH / ih) : Math.max(LW / iw, LH / ih); dw = iw * s; dh = ih * s; }
+  x.drawImage(srcImg, (LW - dw) / 2, (LH - dh) / 2, dw, dh);
+  const d = x.getImageData(0, 0, LW, LH).data;
+  const th = +$("#th").value, band = +$("#band").value, mode = $("#lmode").value, inv = $("#linv").checked, useA = $("#lalpha").checked;
+  const lum = new Float32Array(LW * LH), opaque = new Uint8Array(LW * LH);
+  for (let i = 0; i < LW * LH; i++) {
+    let l = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    if (inv) l = 255 - l;
+    lum[i] = l; opaque[i] = !useA || d[i * 4 + 3] > 127;
+  }
+  for (let i = 0; i < LW * LH; i++) {
+    const l = lum[i];
+    if (!opaque[i]) { logo[i] = 1; continue; }
+    if (mode === "bw") logo[i] = l >= th ? 2 : 0;
+    else if (mode === "wt" || mode === "wb") logo[i] = l >= th ? 2 : 1;
+    else logo[i] = l >= th + band / 2 ? 2 : l < th - band / 2 ? 0 : 1;
+  }
+  if (mode === "wb") { // svart kant rundt hvitt
+    const o = logo.slice();
+    for (let y = 0; y < LH; y++) for (let xx = 0; xx < LW; xx++) {
+      const i = y * LW + xx; if (o[i] !== 1) continue;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = xx + a, ny = y + b;
+        if (nx >= 0 && ny >= 0 && nx < LW && ny < LH && o[ny * LW + nx] === 2) { logo[i] = 0; break; }
+      }
+    }
+  }
+  drawLogo();
+}
+function loadImageFile(f) {
+  const img = new Image();
+  img.onload = () => { srcImg = img; processLogo(); URL.revokeObjectURL(img.src); };
+  img.onerror = () => { $("#logoStatus").textContent = "Kunne ikke lese bildet."; };
+  img.src = URL.createObjectURL(f);
+}
+dropZone($("#logoDrop"), loadImageFile);
+$("#logoFile").onchange = e => e.target.files[0] && loadImageFile(e.target.files[0]);
+["#th", "#band", "#lmode", "#linv", "#lalpha", "#lfit"].forEach(s => $(s).addEventListener("input", processLogo));
+
+let ldrag = null;
+const lcell = e => { const r = lprev.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * LW), Math.floor((e.clientY - r.top) / r.height * LH)]; };
+lprev.addEventListener("contextmenu", e => e.preventDefault());
+lprev.addEventListener("pointerdown", e => { lprev.setPointerCapture(e.pointerId); ldrag = { v: e.button === 2 ? 1 : color, last: lcell(e) }; const [x, y] = ldrag.last; logo[y * LW + x] = ldrag.v; drawLogo(); });
+lprev.addEventListener("pointermove", e => {
+  if (!ldrag) return; const p = lcell(e);
+  linePts(...ldrag.last, ...p).forEach(([x, y]) => { if (x >= 0 && y >= 0 && x < LW && y < LH) logo[y * LW + x] = ldrag.v; });
+  ldrag.last = p; drawLogo();
+});
+lprev.addEventListener("pointerup", () => ldrag = null);
+
+$("#logoApply").onclick = () => {
+  for (let t = 0; t < 96; t++) {
+    const c = 160 + t, tx = (t % 24) * W, ty = Math.floor(t / 24) * H;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) font[c * PX + y * W + x] = logo[(ty + y) * LW + tx + x];
+  }
+  redraw(); $("#logoStatus").textContent = "Logoen er lagt inn i tegn 160–255. Husk å lagre .mcm.";
+};
+$("#logoFromFont").onclick = () => {
+  for (let t = 0; t < 96; t++) {
+    const c = 160 + t, tx = (t % 24) * W, ty = Math.floor(t / 24) * H;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) logo[(ty + y) * LW + tx + x] = font[c * PX + y * W + x];
+  }
+  drawLogo();
+};
+/* BMP: 24-bit, grønn (0,255,0) = gjennomsiktig – samme som Betaflight-appen bruker */
+$("#logoBmp").onclick = () => {
+  const row = LW * 3, size = 54 + row * LH, b = new DataView(new ArrayBuffer(size));
+  b.setUint16(0, 0x4d42, true); b.setUint32(2, size, true); b.setUint32(10, 54, true);
+  b.setUint32(14, 40, true); b.setInt32(18, LW, true); b.setInt32(22, LH, true);
+  b.setUint16(26, 1, true); b.setUint16(28, 24, true); b.setUint32(34, row * LH, true);
+  const col = [[0, 0, 0], [0, 255, 0], [255, 255, 255]];
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+    const [r, g, bl] = col[logo[y * LW + x]], o = 54 + (LH - 1 - y) * row + x * 3;
+    b.setUint8(o, bl); b.setUint8(o + 1, g); b.setUint8(o + 2, r);
+  }
+  download("logo.bmp", new Blob([b.buffer], { type: "image/bmp" }));
+};
+$("#bmpIn").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas"); c.width = LW; c.height = LH; const x = c.getContext("2d");
+    x.drawImage(img, 0, 0, LW, LH); const d = x.getImageData(0, 0, LW, LH).data;
+    for (let i = 0; i < LW * LH; i++) {
+      const r = d[i * 4], g = d[i * 4 + 1], bl = d[i * 4 + 2];
+      logo[i] = r < 60 && g < 60 && bl < 60 ? 0 : r > 200 && g > 200 && bl > 200 ? 2 : 1;
+    }
+    drawLogo(); URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(f); e.target.value = "";
+};
+
+processLogo();
+loadPreset("default").then(() => $("#logoFromFont").click());
+</script>
+</body>
+</html>

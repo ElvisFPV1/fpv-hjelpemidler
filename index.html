@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPV Hjelpemidler – kalkulatorer og verktøy på norsk</title>
+<meta name="description" content="Enkle norske kalkulatorer for FPV: kanalfordeling, harmoniske, dipol, Fresnel-sone og rekkevidde – og verktøy for Betaflight, ELRS, OSD og STL→STEP.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <section class="hero">
+    <h1>FPV Hjelpemidler</h1>
+    <p class="lead">Kalkulatorer og verktøy for FPV-droner – på norsk, med forklaring på
+      <em>hva</em> hvert verktøy gjør og <em>hvorfor</em> du vil bruke det. Alt kjører i nettleseren,
+      ingenting sendes noe sted.</p>
+  </section>
+
+  <h2>Kalkulatorer</h2>
+  <div class="grid" id="calcGrid"></div>
+
+  <h2>Verktøy</h2>
+  <p class="muted" style="margin-top:-4px">Verktøy for Betaflight, ExpressLRS, OSD og 3D-filer. Noen kobler til dronen via USB –
+    det krever Chrome eller Edge på PC/Mac.</p>
+  <div class="grid" id="toolGrid"></div>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+  document.getElementById("calcGrid").innerHTML = PAGES.map(p => `
+    <a class="card" href="${p.file}">
+      <h3>${p.title}</h3>
+      <p>${p.desc}</p>
+      <div class="why">→ ${p.why}</div>
+    </a>`).join("");
+  document.getElementById("toolGrid").innerHTML = TOOLS.map(p => `
+    <a class="card" href="${p.file}">
+      <h3>${p.title}</h3>
+      <p>${p.desc}</p>
+      <div class="why">→ ${p.why}</div>
+    </a>`).join("");
+</script>
+</body>
+</html>

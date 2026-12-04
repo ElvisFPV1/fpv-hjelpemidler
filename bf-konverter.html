@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Betaflight 4.5 → 2025.12 – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Konverter Betaflight 4.5 → 2025.12</h1>
+  <p class="lead">Betaflight 2025.12 (det som skulle hett 4.6) har gitt flere innstillinger nye navn. Verst er D-leddet:
+    i 4.5 betyr <span class="mono">d_roll</span> <em>maks</em> D, mens i 2025.12 betyr det <em>grunn</em>-D. Limer du inn en
+    gammel diff rett, blir D-verdiene feil. Dette verktøyet oversetter diffen for deg.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>En diff der kjente endringer er oversatt, og der innstillinger som må settes på nytt er kommentert ut med en forklaring.
+        Du ser en liste over alt som ble endret.</p>
+    </div>
+    <div>
+      <h3>Slik bruker du den</h3>
+      <ol class="steps">
+        <li>Ta <span class="mono">diff all</span> i CLI på 4.5 og lagre teksten.</li>
+        <li>Flash 2025.12 (med «Full chip erase»).</li>
+        <li>Lim den gamle diffen inn her, kopier resultatet og lim inn i CLI. Skriv <span class="mono">save</span>.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>Diff fra Betaflight 4.5</h2>
+      <div class="drop" id="drop">
+        <strong>Slipp en .txt-fil her</strong><br>eller
+        <label class="btn filebtn">Velg fil<input type="file" id="file" accept=".txt,text/plain" hidden></label>
+      </div>
+      <textarea id="input" placeholder="… eller lim inn diff all her" style="margin-top:10px"></textarea>
+      <h3>Pilen på flygekontrolleren peker (valgfritt)</h3>
+      <div class="chips" id="arrow">
+        <span class="chip on" data-v="">Ikke endre</span>
+        <span class="chip" data-v="0">↑ Fremover</span>
+        <span class="chip" data-v="90">→ Høyre</span>
+        <span class="chip" data-v="180">↓ Bakover</span>
+        <span class="chip" data-v="270">← Venstre</span>
+      </div>
+      <span class="hint muted small">Sett ovenfra, med dronens nese opp. Legger til <span class="mono">set align_board_yaw</span>.
+        Bruk bare hvis kortet er montert rotert og du vil være sikker på at det blir riktig.</span>
+    </div>
+    <div class="panel">
+      <h2>Endringer</h2>
+      <div id="changes"><p class="muted">Lim inn en diff for å se hva som endres.</p></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Diff for 2025.12</h2>
+    <textarea id="output" readonly></textarea>
+    <div class="toolbar">
+      <button id="copy">Kopier resultat</button>
+      <button class="ghost" id="dl">Last ned .txt</button>
+      <span class="small muted" id="status"></span>
+    </div>
+  </div>
+
+  <details class="how">
+    <summary>Hvilke endringer gjøres?</summary>
+    <table class="t">
+      <tr><th>4.5</th><th>2025.12</th><th>Hva skjer</th></tr>
+      <tr><td class="mono">d_roll / d_pitch / d_yaw</td><td class="mono">d_max_roll / …</td><td>Maks D får nytt navn</td></tr>
+      <tr><td class="mono">d_min_roll / d_min_pitch / d_min_yaw</td><td class="mono">d_roll / …</td><td>Grunn-D heter nå bare d_</td></tr>
+      <tr><td class="mono">dshot_idle_value</td><td class="mono">motor_idle</td><td>Samme verdi, nytt navn</td></tr>
+      <tr><td class="mono">failsafe_off_delay</td><td class="mono">failsafe_landing_time</td><td>Kommenteres ut – annen betydning/skala, sett på nytt</td></tr>
+      <tr><td class="mono">gps_rescue_*</td><td>(ny GPS-rescue)</td><td>Kommenteres ut – GPS rescue er laget om, sett opp på nytt</td></tr>
+    </table>
+    <p>Kilde: Betaflights egen CLI-dokumentasjon for 2025.12 («Important version differences») og listen over
+      parametere for 4.5 og 2025.12. Andre parametere som ikke finnes lenger vil gi feilmelding i CLI – les gjennom
+      svaret fra CLI etter innliming.</p>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+let arrow = "";
+const AX = ["roll", "pitch", "yaw"];
+
+function convert(src) {
+  const lines = src.split(/\r?\n/);
+  const out = [], changes = [];
+  let ver = null;
+  for (const raw of lines) {
+    const m0 = raw.match(/^#\s*Betaflight\s*\/.*?\s(\d+\.\d+(?:\.\d+)?)\s/);
+    if (m0 && !ver) ver = m0[1];
+    const m = raw.match(/^(\s*set\s+)([a-z0-9_]+)(\s*=\s*)(.*)$/i);
+    if (!m) { out.push(raw); continue; }
+    const [, pre, name, eq, val] = m;
+    let n = name.toLowerCase(), to = null, comment = null;
+    const ax = n.match(/^d_(roll|pitch|yaw)$/), axm = n.match(/^d_min_(roll|pitch|yaw)$/);
+    if (ax) to = "d_max_" + ax[1];
+    else if (axm) to = "d_" + axm[1];
+    else if (n === "dshot_idle_value") to = "motor_idle";
+    else if (n === "failsafe_off_delay") comment = "erstattet av failsafe_landing_time i 2025.12 (annen betydning) – sett manuelt";
+    else if (n.startsWith("gps_rescue_")) comment = "GPS rescue er laget om i 2025.12 – sett opp på nytt";
+    else if (n === "align_board_yaw" && arrow !== "") { changes.push({ type: "del", text: `${n} = ${val} (erstattes av valgt pil-retning)` }); continue; }
+    if (to) { out.push(`${pre}${to}${eq}${val}`); changes.push({ type: "chg", text: `${n} → ${to} = ${val}` }); }
+    else if (comment) { out.push(`# ${raw.trim()}   # ${comment}`); changes.push({ type: "del", text: `${n} = ${val}: ${comment}` }); }
+    else out.push(raw);
+  }
+  if (arrow !== "") {
+    const idx = out.findIndex(l => /^\s*save\s*$/i.test(l));
+    const line = `set align_board_yaw = ${arrow}`;
+    idx >= 0 ? out.splice(idx, 0, line) : out.push(line);
+    changes.push({ type: "add", text: line });
+  }
+  if (!out.some(l => /^\s*save\s*$/i.test(l))) { out.push("save"); changes.push({ type: "add", text: "save (lagt til på slutten)" }); }
+  return { text: out.join("\n"), changes, ver };
+}
+
+function run() {
+  const src = $("#input").value;
+  if (!src.trim()) { $("#output").value = ""; $("#changes").innerHTML = `<p class="muted">Lim inn en diff for å se hva som endres.</p>`; return; }
+  const { text, changes, ver } = convert(src);
+  $("#output").value = text;
+  let warn = "";
+  if (ver && !ver.startsWith("4.5")) warn = `<div class="note warn">Diffen ser ut til å være fra Betaflight <strong>${ver}</strong>, ikke 4.5. Sjekk resultatet nøye.</div>`;
+  else if (!ver) warn = `<div class="note warn">Fant ikke versjonslinjen (<span class="mono"># Betaflight / … 4.5.x</span>). Bruk <span class="mono">diff all</span> for å få den med.</div>`;
+  else warn = `<div class="note good">Diff fra Betaflight ${ver}.</div>`;
+  const icon = { chg: "↻", del: "✕", add: "+" };
+  $("#changes").innerHTML = warn + (changes.length
+    ? `<p><strong>${changes.length}</strong> endringer:</p><pre class="out">${changes.map(c => `<span class="${c.type}">${icon[c.type]} ${c.text.replace(/</g, "&lt;")}</span>`).join("\n")}</pre>`
+    : `<p class="muted">Ingen kjente endringer trengs – diffen kan trolig limes inn som den er.</p>`);
+}
+$("#arrow").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  arrow = c.dataset.v; $$("#arrow .chip").forEach(x => x.classList.toggle("on", x === c)); run();
+});
+async function readFile(f) { $("#input").value = await f.text(); run(); }
+dropZone($("#drop"), readFile);
+$("#file").addEventListener("change", e => e.target.files[0] && readFile(e.target.files[0]));
+$("#input").addEventListener("input", run);
+$("#copy").onclick = () => copyText($("#output").value, $("#status"));
+$("#dl").onclick = () => download("diff-2025.12.txt", $("#output").value);
+</script>
+</body>
+</html>

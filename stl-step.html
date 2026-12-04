@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STL til STEP – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  #view { width: 100%; height: 420px; background: #0a0d12; border-radius: 10px; border: 1px solid var(--line); }
+  progress { width: 100%; height: 14px; accent-color: var(--accent); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<main>
+  <h1>STL til STEP</h1>
+  <p class="lead">STL-filer (fra Thingiverse, Printables o.l.) er bare tusenvis av små trekanter – fine til 3D-printing, men nesten
+    umulige å endre i CAD. STEP er formatet CAD-programmer forstår. Her gjøres STL om til en ekte STEP-solid, der flate
+    sider blir hele flater du kan klikke på, måle og bygge videre fra.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>En <span class="mono">.step</span>-fil som åpnes som en solid i Fusion 360, SolidWorks, Onshape og FreeCAD.
+        Flate sider slås sammen til én flate. Runde flater (hull, sylindre) blir værende som mange smale flater.</p>
+    </div>
+    <div>
+      <h3>Når er den nyttig?</h3>
+      <ul>
+        <li>Du vil endre en ramme-arm, et kameradeksel eller en antenneholder du har lastet ned.</li>
+        <li>Du vil måle eller bygge en ny del som passer til en eksisterende.</li>
+        <li>CAD-programmet ditt nekter å åpne STL som solid.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>1. Velg STL</h2>
+      <div class="drop" id="drop">
+        <strong>Slipp en .stl-fil her</strong><br>
+        <label class="btn filebtn">Velg fil<input type="file" id="file" accept=".stl" hidden></label>
+      </div>
+      <p class="small muted">Filen behandles bare i nettleseren din. Maks ca. 100 MB.</p>
+      <label class="check"><input type="checkbox" id="merge" checked>
+        <span>Slå sammen flate sider<br><span class="small muted">Anbefalt. Gir mye enklere STEP med færre flater.</span></span></label>
+      <div class="toolbar">
+        <button id="go" disabled>Lag STEP</button>
+        <button class="ghost hidden" id="dl">⬇ Last ned STEP</button>
+      </div>
+      <progress id="prog" value="0" max="1" class="hidden"></progress>
+      <div id="msg" class="small muted"></div>
+      <dl class="kv hidden" id="stats" style="margin-top:12px"></dl>
+    </div>
+    <div class="panel">
+      <h2>Forhåndsvisning</h2>
+      <div id="view"></div>
+      <p class="small muted">Dra for å rotere, scroll for zoom. Etter konvertering får hver STEP-flate sin egen farge.</p>
+    </div>
+  </div>
+
+  <details class="how">
+    <summary>Slik fungerer det – og begrensninger</summary>
+    <ol>
+      <li>Like hjørner sveises sammen, og ødelagte (flate) trekanter fjernes.</li>
+      <li>Trekanter som henger sammen og ligger i nøyaktig samme plan, slås sammen til én flate med ytterkant og eventuelle hull.</li>
+      <li>Hver flate skrives som en ekte STEP-flate (PLANE) med delte kanter. Er modellen lukket («vanntett»), blir den en solid.</li>
+    </ol>
+    <p><strong>Begrensninger:</strong> Runde flater blir ikke gjort om til ekte sylindre/kurver – de forblir fasetter.
+      En modell som ikke er vanntett (hull i nettet) blir en flate-modell i stedet for solid. Veldig store filer
+      (over 100 000 trekanter) gir store STEP-filer som kan være trege i CAD.</p>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script type="module">
+let THREE = null, OrbitControls = null;
+try {
+  THREE = await import("three");
+  ({ OrbitControls } = await import("three/addons/controls/OrbitControls.js"));
+} catch (e) { document.getElementById("view").innerHTML = '<p class="muted" style="padding:16px">Forhåndsvisning er ikke tilgjengelig (fikk ikke lastet 3D-biblioteket). Konverteringen virker likevel.</p>'; }
+
+let file = null, stepText = null, worker = null;
+const view = document.getElementById("view");
+let renderer, scene, camera, controls, meshObj = null;
+if (THREE) {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(devicePixelRatio);
+  view.appendChild(renderer.domElement);
+  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1e6);
+  controls = new OrbitControls(camera, renderer.domElement);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.6));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(1, 2, 3); scene.add(dl);
+  const resize = () => { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  addEventListener("resize", resize); resize();
+  (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+}
+
+function showMesh(positions, colors) {
+  if (!THREE) return;
+  if (meshObj) { scene.remove(meshObj); meshObj.geometry.dispose(); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  if (colors) g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  g.computeVertexNormals(); g.computeBoundingSphere();
+  const m = new THREE.MeshStandardMaterial({ color: colors ? 0xffffff : 0xff9a55, vertexColors: !!colors, flatShading: true, metalness: 0.1, roughness: 0.6, side: THREE.DoubleSide });
+  meshObj = new THREE.Mesh(g, m); scene.add(meshObj);
+  const s = g.boundingSphere; controls.target.copy(s.center);
+  camera.position.copy(s.center).add(new THREE.Vector3(1, 0.8, 1.2).normalize().multiplyScalar(s.radius * 2.6));
+  camera.near = s.radius / 100; camera.far = s.radius * 100; camera.updateProjectionMatrix();
+}
+function previewFromResult(r) {
+  if (!THREE) return;
+  const n = r.tris.length / 3, pos = new Float32Array(n * 9), col = new Float32Array(n * 9);
+  const c = new THREE.Color();
+  for (let t = 0; t < n; t++) {
+    const reg = r.region[t];
+    c.setHSL(((reg * 0.618034) % 1), 0.55, 0.6);
+    for (let k = 0; k < 3; k++) {
+      const v = r.tris[t * 3 + k];
+      pos.set([r.verts[v * 3], r.verts[v * 3 + 1], r.verts[v * 3 + 2]], t * 9 + k * 3);
+      col.set([c.r, c.g, c.b], t * 9 + k * 3);
+    }
+  }
+  showMesh(pos, col);
+}
+
+const $ = s => document.querySelector(s);
+function setFile(f) {
+  file = f; stepText = null; $("#dl").classList.add("hidden"); $("#stats").classList.add("hidden");
+  if (f.size > 120e6) { $("#msg").textContent = "Filen er for stor (over ca. 100 MB)."; $("#go").disabled = true; return; }
+  $("#msg").textContent = `${f.name} (${(f.size / 1e6).toFixed(1)} MB)`; $("#go").disabled = false;
+  f.arrayBuffer().then(buf => {
+    try {
+      // rask forhåndsvisning av rå STL
+      const dv = new DataView(buf); let pos;
+      const n = buf.byteLength >= 84 ? dv.getUint32(80, true) : 0;
+      if (84 + n * 50 === buf.byteLength) {
+        pos = new Float32Array(n * 9);
+        for (let i = 0; i < n; i++) for (let j = 0; j < 9; j++) pos[i * 9 + j] = dv.getFloat32(84 + i * 50 + 12 + j * 4, true);
+      } else {
+        const re = /vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g, out = []; let m;
+        const text = new TextDecoder().decode(new Uint8Array(buf)); while ((m = re.exec(text))) out.push(+m[1], +m[2], +m[3]);
+        pos = new Float32Array(out);
+      }
+      showMesh(pos);
+      const tri = pos.length / 9;
+      $("#msg").textContent += ` – ${tri.toLocaleString("nb-NO")} trekanter` + (tri > 100000 ? ". Stor fil: konverteringen kan ta litt tid og gi en stor STEP." : "");
+    } catch (e) { $("#msg").textContent = "Kunne ikke vise filen: " + e.message; }
+  });
+}
+document.getElementById("drop").addEventListener("dragover", e => { e.preventDefault(); e.currentTarget.classList.add("drag"); });
+document.getElementById("drop").addEventListener("dragleave", e => e.currentTarget.classList.remove("drag"));
+document.getElementById("drop").addEventListener("drop", e => { e.preventDefault(); e.currentTarget.classList.remove("drag"); const f = e.dataTransfer.files[0]; if (f) setFile(f); });
+$("#file").onchange = e => e.target.files[0] && setFile(e.target.files[0]);
+
+$("#go").onclick = async () => {
+  if (!file) return;
+  $("#go").disabled = true; $("#prog").classList.remove("hidden"); $("#prog").value = 0;
+  if (worker) worker.terminate();
+  worker = new Worker("assets/stl2step.js");
+  const name = file.name.replace(/\.stl$/i, "");
+  worker.onmessage = e => {
+    const d = e.data;
+    if (d.type === "progress") { $("#prog").value = d.p; $("#msg").textContent = d.msg; }
+    else if (d.type === "error") { $("#msg").textContent = "Feil: " + d.msg; $("#go").disabled = false; $("#prog").classList.add("hidden"); }
+    else if (d.type === "done") {
+      stepText = d.step; $("#go").disabled = false; $("#prog").classList.add("hidden");
+      $("#msg").innerHTML = d.closed ? `<span class="add">✓ Ferdig – modellen er lukket og blir en solid.</span>`
+        : `<span class="chg">Ferdig – men modellen er ikke vanntett, så den blir en flate-modell (ikke solid). Reparer STL-en (f.eks. i Meshmixer/Blender) for å få solid.</span>`;
+      const b = d.bbox, sz = [0, 1, 2].map(k => (b.max[k] - b.min[k]).toFixed(1)).join(" × ");
+      $("#stats").innerHTML = `<dt>Trekanter inn</dt><dd>${d.inputTriangles.toLocaleString("nb-NO")}</dd>
+        <dt>STEP-flater</dt><dd>${d.faces.toLocaleString("nb-NO")}</dd><dt>Størrelse</dt><dd>${sz} (mm)</dd>
+        <dt>STEP-fil</dt><dd>${(d.step.length / 1e6).toFixed(1)} MB</dd>`;
+      $("#stats").classList.remove("hidden"); $("#dl").classList.remove("hidden");
+      previewFromResult(d);
+    }
+  };
+  worker.postMessage({ buf: await file.arrayBuffer(), opts: { merge: $("#merge").checked, name } });
+};
+$("#dl").onclick = () => { if (!stepText) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([stepText], { type: "application/step" })); a.download = (file.name.replace(/\.stl$/i, "") || "modell") + ".step"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+</script>
+</body>
+</html>

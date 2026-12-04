@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harmoniske frekvenser – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Harmoniske frekvenser</h1>
+  <p class="lead">Alle sendere lekker litt signal på 2, 3, 4 … ganger sin egen frekvens. Disse «overtonene»
+    kalles harmoniske. Sender kontroll-linken din på 868 MHz, havner den 7. harmoniske rundt 6076 MHz – og den
+    6. rundt 5208 MHz, midt i X-båndet. Treffer en harmonisk video-kanalen din, kan du få støy eller striper i bildet.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>En liste over hvilke video-kanaler som treffes av harmoniske fra kontrollsenderen, hvilke som er
+        trygge, og en grafisk oversikt.</p>
+    </div>
+    <div>
+      <h3>Når er den nyttig?</h3>
+      <ul>
+        <li>Du har støy i bildet på én kanal, men ikke på andre.</li>
+        <li>Du velger kanal for en ny drone eller et nytt frekvensområde.</li>
+        <li>Du bruker en kontroll-link på uvanlig frekvens.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>Kontroll-linken din</h2>
+      <div class="field">
+        <label>Hurtigvalg</label>
+        <div class="chips" id="presets">
+          <span class="chip" data-c="866.5" data-w="7">868 MHz (EU)</span>
+          <span class="chip" data-c="915" data-w="26">915 MHz (US/FCC)</span>
+          <span class="chip" data-c="433.9" data-w="2">433 MHz</span>
+          <span class="chip" data-c="2440" data-w="80">2,4 GHz</span>
+        </div>
+        <div class="chips" id="presets2">
+          <span class="chip" data-c="500">500</span><span class="chip" data-c="750">750</span>
+          <span class="chip" data-c="850">850</span><span class="chip" data-c="960">960</span>
+          <span class="chip" data-c="1000">1000</span>
+        </div>
+        <span class="hint">Nederste rad: egendefinerte frekvenser (kun senter, beholder bredden).</span>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="center">Senterfrekvens</label>
+          <div class="input-unit"><input id="center" type="number" step="any" value="866.5"><span class="unit">MHz</span></div>
+        </div>
+        <div class="field">
+          <label for="width">Bredde</label>
+          <div class="input-unit"><input id="width" type="number" step="any" value="7"><span class="unit">MHz</span></div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="start">Fra</label>
+          <div class="input-unit"><input id="start" type="number" step="any"><span class="unit">MHz</span></div>
+        </div>
+        <div class="field">
+          <label for="end">Til</label>
+          <div class="input-unit"><input id="end" type="number" step="any"><span class="unit">MHz</span></div>
+        </div>
+      </div>
+      <p class="hint muted small" style="margin-top:-6px">Kontroll-linken hopper mellom frekvenser (FHSS),
+        så bruk hele området den hopper i. «Fra/Til» og «Senter/Bredde» er to måter å skrive det samme på.</p>
+
+      <h3>Hvilke video-bånd skal sjekkes?</h3>
+      <label class="check"><input type="checkbox" data-g="5.8" checked> 5,8 GHz (A, B, E, F, R)</label>
+      <label class="check"><input type="checkbox" data-g="low" checked> Lavbånd (L, L v2, X)</label>
+      <label class="check"><input type="checkbox" data-g="dig" checked> Digital (DJI O3, Walksnail)</label>
+      <label class="check"><input type="checkbox" data-g="3.3" checked> 3,3 GHz</label>
+      <label class="check"><input type="checkbox" data-g="1.3" checked> 1,3 GHz</label>
+    </div>
+
+    <div class="panel">
+      <h2>Resultat</h2>
+      <div class="note" id="summary"></div>
+      <div class="svgwrap" id="spectrum"></div>
+      <div class="tabs" id="tabs">
+        <button data-t="hit" class="on">Berørte kanaler</button>
+        <button data-t="safe">Trygge kanaler</button>
+        <button data-t="harm">Harmoniske</button>
+      </div>
+      <div id="tab-hit"></div>
+      <div id="tab-safe" class="hidden"></div>
+      <div id="tab-harm" class="hidden"></div>
+    </div>
+  </div>
+
+  <details class="how">
+    <summary>Slik regnes det ut</summary>
+    <p>For hver harmonisk n (2, 3, 4 … opp til 15, men ikke over 8000 MHz) regnes området:</p>
+    <div class="formula">fra = n × (senter − bredde/2)
+til = n × (senter + bredde/2)</div>
+    <p>Merk at området blir <strong>n ganger bredere</strong> for hver harmonisk. En video-kanal regnes som
+      berørt dersom dens egen båndbredde (ca. 25 MHz analog, 10–40 MHz digital) overlapper området.</p>
+    <p>Harmoniske er mye svakere enn hovedsignalet, og høyere harmoniske er svakest. Om du faktisk får støy
+      avhenger av sender, filter, avstand mellom antennene på dronen og effekt. Bruk listen til å velge
+      kanaler som <em>ikke</em> treffes når du har et valg.</p>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const MAXF = 8000, MAXN = 15;
+const groupOn = () => new Set($$("input[data-g]").filter(i => i.checked).map(i => i.dataset.g));
+
+function syncFromCW() {
+  const c = num($("#center")), w = num($("#width"));
+  if (!(c > 0 && w >= 0)) return;
+  $("#start").value = +(c - w / 2).toFixed(2); $("#end").value = +(c + w / 2).toFixed(2);
+  calc();
+}
+function syncFromSE() {
+  const s = num($("#start")), e = num($("#end"));
+  if (!(s > 0 && e >= s)) return;
+  $("#center").value = +((s + e) / 2).toFixed(2); $("#width").value = +(e - s).toFixed(2);
+  calc();
+}
+
+function calc() {
+  const c = num($("#center")), w = num($("#width"));
+  if (!(c > 0 && w >= 0)) return;
+  const harms = [];
+  for (let n = 2; n <= MAXN; n++) {
+    const lo = n * (c - w / 2), hi = n * (c + w / 2);
+    if (lo > MAXF) break;
+    harms.push({ n, lo, hi });
+  }
+  const groups = groupOn();
+  const bands = Object.keys(BANDS).filter(b => groups.has(BANDS[b].group));
+  const chans = allChannels(bands);
+  const hitBy = new Map();
+  for (const ch of chans) {
+    const bw = BANDS[ch.band].bw, vlo = ch.f - bw / 2, vhi = ch.f + bw / 2;
+    const hs = harms.filter(h => vlo <= h.hi && h.lo <= vhi);
+    if (hs.length) hitBy.set(ch.id, hs);
+  }
+  const hit = chans.filter(ch => hitBy.has(ch.id));
+  const safe = chans.filter(ch => !hitBy.has(ch.id));
+
+  $("#summary").className = "note " + (hit.length ? "warn" : "good");
+  $("#summary").innerHTML = hit.length
+    ? `<strong>${hit.length} av ${chans.length}</strong> video-kanaler kan få støy fra harmoniske av
+       ${fmt(c - w / 2, 1)}–${fmt(c + w / 2, 1)} MHz.`
+    : `Ingen av de valgte video-kanalene treffes av harmoniske. 👍`;
+
+  // Berørte, gruppert per harmonisk
+  $("#tab-hit").innerHTML = harms.map(h => {
+    const list = hit.filter(ch => hitBy.get(ch.id).includes(h));
+    if (!list.length) return "";
+    return `<h3>${h.n}. harmoniske <span class="muted small">${fmt(h.lo, 1)}–${fmt(h.hi, 1)} MHz</span></h3>
+      <div class="chlist">${list.map(ch => chBadge(ch)).join("")}</div>`;
+  }).join("") || `<p class="muted">Ingen berørte kanaler.</p>`;
+
+  // Trygge, gruppert per bånd
+  $("#tab-safe").innerHTML = bands.map(b => {
+    const list = safe.filter(ch => ch.band === b);
+    if (!list.length) return `<h3>${BANDS[b].name}</h3><p class="muted small">Alle kanaler i dette båndet er berørt.</p>`;
+    return `<h3>${BANDS[b].name}</h3><div class="chlist">${list.map(ch => chBadge(ch)).join("")}</div>`;
+  }).join("") || `<p class="muted">Velg minst ett bånd.</p>`;
+
+  $("#tab-harm").innerHTML = `<table class="t"><tr><th>Harmonisk</th><th>Fra</th><th>Til</th><th>Bredde</th><th>Treffer</th></tr>` +
+    harms.map(h => `<tr><td>${h.n}×</td><td class="num">${fmt(h.lo, 1)}</td><td class="num">${fmt(h.hi, 1)}</td>
+      <td class="num">${fmt(h.hi - h.lo, 1)}</td><td>${hit.filter(ch => hitBy.get(ch.id).includes(h)).length} kanaler</td></tr>`).join("") +
+    `</table>`;
+
+  drawSpectrum(harms, chans, hitBy);
+}
+
+function drawSpectrum(harms, chans, hitBy) {
+  const W = 640, H = 130, x0 = 20, x1 = 620;
+  const fmin = 1000, fmax = 6100;
+  const X = f => x0 + (Math.min(Math.max(f, fmin), fmax) - fmin) / (fmax - fmin) * (x1 - x0);
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="11">`;
+  s += `<line x1="${x0}" y1="90" x2="${x1}" y2="90" stroke="#2a313c"/>`;
+  for (let f = 1000; f <= 6000; f += 1000)
+    s += `<line x1="${X(f)}" y1="88" x2="${X(f)}" y2="96" stroke="#9aa4b2"/><text x="${X(f)}" y="110" fill="#9aa4b2" text-anchor="middle">${f / 1000} GHz</text>`;
+  for (const h of harms) {
+    if (h.lo > fmax || h.hi < fmin) continue;
+    const xa = X(h.lo), xb = Math.max(X(h.hi), xa + 2);
+    s += `<rect x="${xa}" y="14" width="${xb - xa}" height="76" fill="rgba(255,93,93,.25)" stroke="#ff5d5d" stroke-width=".6"/>`;
+    s += `<text x="${(xa + xb) / 2}" y="11" fill="#ff8f8f" text-anchor="middle">${h.n}×</text>`;
+  }
+  for (const ch of chans) {
+    const x = X(ch.f), bad = hitBy.has(ch.id);
+    s += `<line x1="${x}" y1="${bad ? 50 : 66}" x2="${x}" y2="90" stroke="${bad ? "#ff5d5d" : BANDS[ch.band].color}" stroke-width="1.4"><title>${ch.label} ${ch.f} MHz</title></line>`;
+  }
+  s += `<text x="${x0}" y="126" fill="#9aa4b2">Røde felt = harmoniske · streker = video-kanaler (røde er berørt)</text></svg>`;
+  $("#spectrum").innerHTML = s;
+}
+
+$("#tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  ["hit", "safe", "harm"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== b.dataset.t));
+});
+$("#presets").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  $("#center").value = c.dataset.c; $("#width").value = c.dataset.w; syncFromCW();
+});
+$("#presets2").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return; $("#center").value = c.dataset.c; syncFromCW();
+});
+["center", "width"].forEach(id => $("#" + id).addEventListener("input", syncFromCW));
+["start", "end"].forEach(id => $("#" + id).addEventListener("input", syncFromSE));
+$$("input[data-g]").forEach(i => i.addEventListener("change", calc));
+syncFromCW();
+</script>
+</body>
+</html>

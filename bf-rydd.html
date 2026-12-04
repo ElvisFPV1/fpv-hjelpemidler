@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rydd i Betaflight-diff – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Rydd i Betaflight-diff</h1>
+  <p class="lead">En <span class="mono">diff</span> eller <span class="mono">dump</span> fra Betaflight inneholder <em>alt</em>:
+    pinne-oppsett for akkurat ditt kort, seriellporter, PID-er, OSD og mye mer. Vil du flytte bare noe av det til en
+    annen drone, må resten fjernes først. Her krysser du av for hva som skal bort.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>En renset diff du kan lime rett inn i CLI-en på den andre dronen. Du ser også nøyaktig hvilke linjer som ble fjernet.</p>
+    </div>
+    <div>
+      <h3>Når er den nyttig?</h3>
+      <ul>
+        <li>Kopiere tuning (PID, filter, rates) fra én drone til en annen med <em>annet</em> FC-kort.</li>
+        <li>Dele oppsettet ditt uten kort-spesifikke linjer.</li>
+        <li>Fjerne gamle OSD- eller modus-innstillinger før du starter på nytt.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="note warn"><strong>Viktig:</strong> Lim aldri inn <span class="mono">resource</span>-, <span class="mono">timer</span>- eller
+    <span class="mono">dma</span>-linjer fra et annet FC-kort. Det kan gjøre at motorer eller gyro slutter å virke. Disse er derfor
+    huket av som standard.</div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>1. Lim inn diff eller dump</h2>
+      <div class="drop" id="drop">
+        <strong>Slipp en .txt-fil her</strong><br>eller
+        <label class="btn filebtn">Velg fil<input type="file" id="file" accept=".txt,text/plain" hidden></label>
+      </div>
+      <textarea id="input" placeholder="… eller lim inn teksten her (Ctrl/Cmd+V)" style="margin-top:10px"></textarea>
+    </div>
+
+    <div class="panel">
+      <h2>2. Hva skal fjernes?</h2>
+      <div class="toolbar">
+        <button class="ghost" id="all">Alle</button>
+        <button class="ghost" id="none">Ingen</button>
+        <button class="ghost" id="hw">Bare maskinvare</button>
+      </div>
+      <div id="rules"></div>
+      <h3>Egen regel</h3>
+      <div class="row">
+        <input type="text" id="custom" placeholder="f.eks.  set gps_   eller   aux {10..19}">
+        <button class="ghost" id="addRule" style="flex:0 0 auto">Legg til</button>
+      </div>
+      <p class="hint muted small">En regel fjerner alle linjer som <em>begynner</em> med teksten.
+        Bruk <span class="mono">{10..19}</span> for et tallområde. Store/små bokstaver spiller ingen rolle.</p>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>3. Resultat</h2>
+    <div class="note" id="stats">Lim inn en diff for å starte.</div>
+    <div class="tabs" id="tabs"><button data-t="clean" class="on">Renset diff</button><button data-t="removed">Fjernede linjer</button></div>
+    <textarea id="output" readonly></textarea>
+    <pre class="out hidden" id="removed"></pre>
+    <div class="toolbar">
+      <button id="copy">Kopier renset diff</button>
+      <button class="ghost" id="dl">Last ned .txt</button>
+      <span class="small muted" id="status"></span>
+    </div>
+  </div>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const PRESETS = [
+  { key: "hwid",  hw: true, label: "Kort-ID (board_name, manufacturer_id, mcu_id, signature)",
+    rules: ["board_name", "manufacturer_id", "mcu_id", "signature"] },
+  { key: "res",   hw: true, label: "Pinne-oppsett (resource, timer, dma)", rules: ["resource", "timer", "dma"] },
+  { key: "hwset", hw: true, label: "Sensor-oppsett (gyro-, flash-, baro-, mag-busser og -retning)",
+    rules: ["set gyro_1_", "set gyro_2_", "set flash_spi_bus", "set baro_", "set mag_", "set max7456_spi_bus",
+            "set dashboard_i2c", "set adc_device", "set pinio_", "set system_hse_mhz", "set sdcard_", "set i2c", "set usb_"] },
+  { key: "comment", label: "Kommentarer (linjer som starter med #)", rules: ["#"] },
+  { key: "serial", label: "Seriellporter (serial)", rules: ["serial"] },
+  { key: "feature", label: "Funksjoner (feature)", rules: ["feature"] },
+  { key: "aux",   label: "Moduser / brytere (aux)", rules: ["aux"] },
+  { key: "adj",   label: "Justeringer fra radio (adjrange)", rules: ["adjrange"] },
+  { key: "map",   label: "Kanalrekkefølge (map)", rules: ["map"] },
+  { key: "rx",    label: "Mottaker-failsafe (rxfail, rxrange)", rules: ["rxfail", "rxrange"] },
+  { key: "vtx",   label: "VTX-tabell og VTX-innstillinger", rules: ["vtxtable", "vtx ", "set vtx_"] },
+  { key: "led",   label: "LED-er (led, color, mode_color)", rules: ["led", "color", "mode_color"] },
+  { key: "osd",   label: "OSD (set osd_ …)", rules: ["set osd_"] },
+  { key: "beeper",label: "Pipelyder (beeper, beacon)", rules: ["beeper", "beacon"] },
+  { key: "motor", label: "Motor-retning og -protokoll", rules: ["mmix", "smix", "set motor_pwm_protocol", "set motor_poles", "set yaw_motors_reversed", "set dshot_bidir"] },
+  { key: "name",  label: "Navn (craft_name, pilot_name)", rules: ["set craft_name", "set pilot_name", "set name"] },
+  { key: "pid",   label: "PID-er (P, I, D, F, D max)", rules: ["set p_", "set i_", "set d_", "set f_", "set d_max_", "set d_min_"] },
+  { key: "rates", label: "Rates (roll_rc_rate, expo, srate …)", rules: ["set rates_type", "set roll_", "set pitch_", "set yaw_rc_rate", "set yaw_expo", "set yaw_srate", "set throttle_limit"] },
+];
+const DEFAULT_ON = ["hwid", "res", "hwset", "comment"];
+let on = new Set(load("rydd_on", DEFAULT_ON));
+let custom = load("rydd_custom", []);
+
+function renderRules() {
+  $("#rules").innerHTML = PRESETS.map(p => `<label class="check"><input type="checkbox" data-k="${p.key}" ${on.has(p.key) ? "checked" : ""}>
+      <span>${p.label}</span></label>`).join("") +
+    custom.map((r, i) => `<label class="check"><input type="checkbox" data-c="${i}" ${on.has("c:" + r) ? "checked" : ""}>
+      <span class="mono">${r.replace(/</g, "&lt;")}</span> <button class="ghost small" data-del="${i}" style="padding:0 8px">×</button></label>`).join("");
+}
+$("#rules").addEventListener("change", e => {
+  const i = e.target; const k = i.dataset.k ?? ("c:" + custom[+i.dataset.c]);
+  i.checked ? on.add(k) : on.delete(k); store("rydd_on", [...on]); run();
+});
+$("#rules").addEventListener("click", e => {
+  const b = e.target.closest("[data-del]"); if (!b) return; e.preventDefault();
+  const r = custom[+b.dataset.del]; on.delete("c:" + r); custom.splice(+b.dataset.del, 1);
+  store("rydd_custom", custom); store("rydd_on", [...on]); renderRules(); run();
+});
+$("#addRule").addEventListener("click", () => {
+  const r = $("#custom").value.trim(); if (!r || custom.includes(r)) return;
+  custom.push(r); on.add("c:" + r); $("#custom").value = "";
+  store("rydd_custom", custom); store("rydd_on", [...on]); renderRules(); run();
+});
+$("#all").onclick = () => { PRESETS.forEach(p => on.add(p.key)); custom.forEach(r => on.add("c:" + r)); store("rydd_on", [...on]); renderRules(); run(); };
+$("#none").onclick = () => { on.clear(); store("rydd_on", []); renderRules(); run(); };
+$("#hw").onclick = () => { on = new Set(PRESETS.filter(p => p.hw).map(p => p.key)); store("rydd_on", [...on]); renderRules(); run(); };
+
+/** "aux {3..5}" -> ["aux 3","aux 4","aux 5"] */
+function expand(rule) {
+  const m = rule.match(/\{(\d+)\.\.(\d+)\}/);
+  if (!m) return [rule];
+  const a = +m[1], b = +m[2], out = [];
+  for (let n = Math.min(a, b); n <= Math.max(a, b) && out.length < 2000; n++) out.push(...expand(rule.replace(m[0], n)));
+  return out;
+}
+function activeRules() {
+  const list = [];
+  PRESETS.forEach(p => on.has(p.key) && list.push(...p.rules));
+  custom.forEach(r => on.has("c:" + r) && list.push(...expand(r)));
+  return list.map(r => r.toLowerCase());
+}
+function matches(line, rule) {
+  if (!line.startsWith(rule)) return false;
+  const last = rule[rule.length - 1];
+  if (/[a-z0-9]/.test(last)) { const nx = line[rule.length]; return nx === undefined || /[^a-z0-9_]/.test(nx); }
+  return true;
+}
+
+function run() {
+  const src = $("#input").value;
+  if (!src.trim()) { $("#output").value = ""; $("#removed").textContent = ""; $("#stats").textContent = "Lim inn en diff for å starte."; return; }
+  const rules = activeRules();
+  const keep = [], removed = [];
+  for (const raw of src.split(/\r?\n/)) {
+    const l = raw.trim().toLowerCase();
+    if (l && rules.some(r => matches(l, r))) removed.push(raw); else keep.push(raw);
+  }
+  // fjern doble tomlinjer
+  const out = keep.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+  $("#output").value = out;
+  $("#removed").textContent = removed.join("\n") || "(ingen)";
+  const total = src.split(/\r?\n/).filter(x => x.trim()).length;
+  $("#stats").className = "note good";
+  $("#stats").innerHTML = `Fjernet <strong>${removed.length}</strong> av ${total} linjer. ${out.includes("save") ? "" :
+    '<span class="chg">Tips: legg til <span class="mono">save</span> til slutt, ellers lagres ikke endringene.</span>'}`;
+}
+$("#tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  $("#output").classList.toggle("hidden", b.dataset.t !== "clean");
+  $("#removed").classList.toggle("hidden", b.dataset.t !== "removed");
+});
+async function readFile(f) { $("#input").value = await f.text(); run(); }
+dropZone($("#drop"), readFile);
+$("#file").addEventListener("change", e => e.target.files[0] && readFile(e.target.files[0]));
+$("#input").addEventListener("input", run);
+$("#copy").onclick = () => copyText($("#output").value, $("#status"));
+$("#dl").onclick = () => download("diff-renset.txt", $("#output").value);
+renderRules(); run();
+</script>
+</body>
+</html>
