@@ -5,12 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VTX-katalog – FPV Hjelpemidler</title>
 <link rel="stylesheet" href="assets/style.css">
+<style>
+  .vtxcard { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .vtxcard .top { display: flex; gap: 12px; padding: 14px 16px; align-items: center; }
+  .vtxcard .logo {
+    width: 52px; height: 52px; flex: 0 0 52px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; overflow: hidden; font-weight: 700; color: var(--accent-2); font-size: 18px;
+  }
+  .vtxcard .logo { position: relative; }
+  .vtxcard .logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 7px; background: var(--panel-2); border-radius: 10px; }
+  .vtxcard h3 { margin: 0; font-size: 16px; }
+  .vtxcard .brand { color: var(--muted); font-size: 13px; }
+  .vtxcard .body { padding: 0 16px 14px; }
+  .vtxcard .specs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .vtxcard .specs span { font-size: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--text); }
+  .vtxcard details { margin: 6px 0; }
+  .vtxcard summary { cursor: pointer; font-size: 13px; color: var(--accent-2); }
+  .vtxcard pre { font-size: 11px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; overflow-x: auto; margin: 6px 0 0; }
+  .vtxcard .foot { display: flex; gap: 8px; padding: 0 16px 14px; margin-top: auto; }
+  .vtxcard .foot a, .vtxcard .foot button { flex: 1; text-align: center; font-size: 13px; padding: 8px; text-decoration: none; }
+  .vtxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+</style>
 </head>
 <body>
 <main>
   <h1>VTX-katalog</h1>
-  <p class="lead">En oversikt over vanlige analoge video-sendere med bånd og effekttrinn. Finn din, og trykk
-    «Bruk i konfigurator» for å få ferdige Betaflight-kommandoer. Jobber sammen med
+  <p class="lead">Vanlige analoge video-sendere med bånd, effekttrinn og ferdige vtxtabeller. Finn din, se hele tabellen,
+    og trykk «Bruk i konfigurator» for komplette Betaflight-kommandoer. Jobber sammen med
     <a href="vtx-konfigurator.html">VTX-konfiguratoren</a>.</p>
 
   <div class="panel" style="margin-bottom:16px">
@@ -25,7 +46,7 @@
     </div>
   </div>
 
-  <div id="list" class="grid"></div>
+  <div id="list" class="vtxgrid"></div>
 </main>
 
 <script src="assets/data.js"></script>
@@ -36,6 +57,22 @@ const brands = [...new Set(VTX_CATALOG.map(e => e.brand))].sort();
 $("#brand").innerHTML = `<option value="">Alle merker</option>` + brands.map(b => `<option value="${b}">${b}</option>`).join("");
 const protoName = { sa: "SmartAudio", tramp: "Tramp" };
 function pwLabel(mw) { return mw === 0 ? "pit" : mw < 1000 ? mw + " mW" : (mw / 1000).toString().replace(".", ",") + " W"; }
+const host = u => { try { return new URL(u).host.replace(/^www\./, ""); } catch (e) { return ""; } };
+function logoHtml(e) {
+  const h = e.url ? host(e.url) : "";
+  const initials = e.brand.slice(0, 2).toUpperCase();
+  // Initialer alltid i bunn; produsentens eget merke (favicon fra deres domene) legges oppå.
+  if (!h) return `<div class="logo">${initials}</div>`;
+  return `<div class="logo">${initials}<img src="https://icons.duckduckgo.com/ip3/${h}.ico" alt="${e.brand}" loading="lazy" onerror="this.remove()"></div>`;
+}
+function vtxtablePreview(e) {
+  const bands = vtxTemplateBands(e);
+  const nch = Math.max(...bands.map(b => b.f.length));
+  const L = [`vtxtable bands ${bands.length}`, `vtxtable channels ${nch}`];
+  bands.forEach((b, i) => L.push(`vtxtable band ${i + 1} BAND_${b.letter} ${b.letter} CUSTOM ${b.f.slice(0, nch).join(" ")}`));
+  L.push(`vtxtable powerlabels ${e.powers.map(mw => mw === 0 ? "OFF" : mw < 1000 ? mw : (Math.floor(mw / 1000) + (Math.round((mw / 1000 % 1) * 10) ? "W" + Math.round((mw / 1000 % 1) * 10) : "W"))).join(" ")}`);
+  return L.join("\n");
+}
 
 function render() {
   const q = $("#search").value.trim().toLowerCase();
@@ -49,16 +86,21 @@ function render() {
   $("#count").textContent = `${list.length} av ${VTX_CATALOG.length}`;
   $("#list").innerHTML = list.map(e => {
     const bands = vtxTemplateBands(e);
-    const bandStr = bands.map(b => b.letter).join(" ");
     const nch = Math.max(...bands.map(b => b.f.length)) * bands.length;
-    return `<div class="card" style="cursor:default">
-      <h3>${e.brand} ${e.model}${e.generic ? ' <span class="tag">mal</span>' : ''}</h3>
-      <dl class="kv" style="font-size:13.5px;margin:6px 0">
-        <dt>Effekt</dt><dd>${e.w} W · ${e.powers.map(pwLabel).join(" / ")}</dd>
-        <dt>Bånd</dt><dd>${bandStr} (${nch} kanaler)</dd>
-        <dt>Protokoll</dt><dd>${protoName[e.proto]}</dd>
-      </dl>
-      <button class="btn use" data-id="${vtxId(e)}" style="width:100%;margin-top:6px">Bruk i konfigurator →</button>
+    return `<div class="vtxcard">
+      <div class="top">
+        ${logoHtml(e)}
+        <div><h3>${e.model}${e.generic ? ' <span class="tag">mal</span>' : ''}</h3><div class="brand">${e.brand}</div></div>
+      </div>
+      <div class="body">
+        <div class="specs"><span>${e.w} W</span><span>${bands.map(b => b.letter).join("")} · ${nch} ch</span><span>${protoName[e.proto]}</span></div>
+        <div class="small muted">Effekt: ${e.powers.map(pwLabel).join(" / ")}</div>
+        <details><summary>Vis vtxtable</summary><pre>${vtxtablePreview(e)}</pre></details>
+      </div>
+      <div class="foot">
+        ${e.url ? `<a class="btn ghost" href="${e.url}" target="_blank" rel="noopener">Produsent ↗</a>` : ""}
+        <button class="btn use" data-id="${vtxId(e)}">Konfigurator →</button>
+      </div>
     </div>`;
   }).join("") || `<p class="muted">Ingen treff. Prøv et annet søk.</p>`;
 }
