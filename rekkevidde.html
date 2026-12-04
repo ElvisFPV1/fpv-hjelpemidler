@@ -205,14 +205,22 @@ function calcDigital() {
     <span class="sys-dot" style="background:${sys.color}"></span><strong>${sys.name}</strong>
     <span class="muted small">${sys.models}</span></div>`;
   if (r != null) {
+    const sub = dSysSel.value === "HDZERO" ? "Praktisk grense (gradvis)" : "Hard grense";
     html += `<div class="result-big"><div class="stat main"><div class="k">Produsentens maks (${region})</div>
-      <div class="v">${km(r)}<small>km</small></div><div class="e">Hard grense</div></div></div>`;
+      <div class="v">${km(r)}<small>km</small></div><div class="e">${sub}</div></div></div>`;
   } else {
     html += `<div class="note">Produsenten oppgir ingen fast maks-rekkevidde for dette systemet – den avhenger av effekt og antenner.</div>`;
   }
-  html += `<div class="cutoff"><strong>⚠ Hard grense (digital cliff):</strong> Digital video gir ikke gradvis «snø» som analog.
-    Bildet er perfekt helt til det plutselig <strong>fryser og forsvinner</strong>. Planlegg god margin – snu lenge før grensen.
-    <br><span class="small muted" style="margin-top:4px;display:block">${sys.rangeNote}</span></div>`;
+  if (dSysSel.value === "HDZERO") {
+    html += `<div class="note"><strong>HDZero oppfører seg som analog:</strong> I motsetning til DJI og Walksnail har HDZero
+      <em>ikke</em> en hard «cliff». Systemet er bygd opp annerledes – et enveis kringkastingssignal (som analog video) – så bildet
+      degraderer gradvis med mer artefakter og «sparkles» når det blir svakt, i stedet for å fryse og forsvinne brått.
+      <br><span class="small muted" style="margin-top:4px;display:block">${sys.rangeNote}</span></div>`;
+  } else {
+    html += `<div class="cutoff"><strong>⚠ Hard grense (digital cliff):</strong> ${sys.name} gir ikke gradvis «snø» som analog.
+      Bildet er perfekt helt til det plutselig <strong>fryser og forsvinner</strong>. Planlegg god margin – snu lenge før grensen.
+      <br><span class="small muted" style="margin-top:4px;display:block">${sys.rangeNote}</span></div>`;
+  }
   html += `<p class="small muted">Tallene er produsentoppgitte, målt i åpent terreng uten forstyrrelser. Terreng, antenner og
     vær avgjør i praksis. Sammenlign gjerne styringslinkens rekkevidde (fanen «Styringslink») – ofte er det <em>video</em>
     som ryker først på digital, mens styringen holder lenger.</p>`;

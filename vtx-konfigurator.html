@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VTX-konfigurator – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>VTX-konfigurator</h1>
+  <p class="lead">Lag en komplett Betaflight-oppsett for video-senderen din: seriellport, hele kanaltabellen og
+    effekt-styring fra radioen. Velg en ferdig VTX fra <a href="vtx-katalog.html">katalogen</a>, eller still inn alt selv.
+    Lim resultatet rett inn i CLI.</p>
+
+  <div class="intro">
+    <div>
+      <h3>Hva får du ut?</h3>
+      <p>Ferdige CLI-kommandoer: <span class="mono">serial</span> (VTX på riktig UART), <span class="mono">vtxtable</span>
+        (bånd, kanaler, effekt), valgfri effekt-styring via en bryter, og standard bånd/kanal.</p>
+    </div>
+    <div>
+      <h3>Når er den nyttig?</h3>
+      <ul>
+        <li>Ny VTX som ikke dukker opp riktig i Betaflight.</li>
+        <li>Du vil styre effekt (pit/25/…/2 W) med en 3-veis bryter.</li>
+        <li>Du vil ha lavbånd eller spesielle kanaler tilgjengelig.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="calc">
+    <div class="panel">
+      <h2>1. VTX-mal</h2>
+      <div class="field">
+        <label for="tmpl">Mal fra katalogen</label>
+        <select id="tmpl"></select>
+        <span class="hint"><a href="vtx-katalog.html">Åpne katalogen →</a> for å søke/filtrere. Maler fyller inn alt under.</span>
+      </div>
+      <div id="tmplWarn"></div>
+
+      <h2 style="margin-top:20px">2. Tilkobling</h2>
+      <div class="row">
+        <div class="field"><label for="uart">VTX på seriellport</label>
+          <select id="uart"><option value="0">UART 1</option><option value="1">UART 2</option><option value="2">UART 3</option>
+            <option value="3">UART 4</option><option value="4">UART 5</option><option value="5">UART 6</option></select></div>
+        <div class="field"><label for="proto">Protokoll</label>
+          <select id="proto"><option value="sa">TBS SmartAudio</option><option value="tramp">IRC Tramp</option></select></div>
+      </div>
+      <span class="hint muted small">Koble VTX-ens SmartAudio/Tramp-pinne til TX på denne porten.</span>
+
+      <h2 style="margin-top:20px">3. Standard bånd/kanal</h2>
+      <div class="row">
+        <div class="field"><label for="dBand">Bånd</label><select id="dBand"></select></div>
+        <div class="field"><label for="dChan">Kanal</label><select id="dChan"></select></div>
+      </div>
+
+      <h2 style="margin-top:20px">4. Effekt-styring fra radio (valgfritt)</h2>
+      <label class="check"><input type="checkbox" id="pwrSwitch">
+        <span>Styr effekt med en 3-veis bryter<br><span class="small muted">Lav / middels / høy effekt på hver bryterposisjon.</span></span></label>
+      <div id="pwrSwitchCfg" class="hidden" style="margin-top:8px">
+        <div class="field"><label for="pwrAux">Bryter (AUX-kanal)</label>
+          <select id="pwrAux"></select></div>
+        <div class="row">
+          <div class="field"><label class="small">Lav (ned)</label><select id="pLow"></select></div>
+          <div class="field"><label class="small">Middels</label><select id="pMid"></select></div>
+          <div class="field"><label class="small">Høy (opp)</label><select id="pHigh"></select></div>
+        </div>
+        <span class="hint muted small">AUX-kanalen følger Betaflight: AUX1 = kanal 0. Sjekk at bryteren din er på denne kanalen.</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Betaflight CLI</h2>
+      <textarea id="out" readonly style="min-height:420px"></textarea>
+      <div class="toolbar">
+        <button id="copy">Kopier</button>
+        <button class="ghost" id="dl">Last ned .txt</button>
+        <span class="small muted" id="status"></span>
+      </div>
+      <ol class="steps">
+        <li>Åpne CLI i Betaflight (eller <a href="bf-cli.html">vår CLI</a>).</li>
+        <li>Lim inn alt og trykk Enter. Siste linje er <span class="mono">save</span> – FC-en starter på nytt.</li>
+        <li>Sjekk VTX-fanen: velg bånd, kanal og effekt.</li>
+      </ol>
+    </div>
+  </div>
+
+  <details class="how">
+    <summary>Om oppsettet</summary>
+    <ul>
+      <li><span class="mono">serial</span>: funksjonsverdi <span class="mono">2048</span> for SmartAudio, <span class="mono">8192</span> for Tramp (fra Betaflights serial-dokumentasjon).</li>
+      <li><span class="mono">vtxtable</span>: CUSTOM betyr at Betaflight sender selve frekvensen. <span class="mono">powervalues</span> er i dBm for SmartAudio 2.1 og i mW for Tramp.</li>
+      <li>Effekt-styring bruker <span class="mono">vtx</span>-kommandoen med tre bryterområder (ned/midt/opp).</li>
+      <li>Betaflight 2025.12 bruker portnavn i stedet for nummer i <span class="mono">serial</span> – bytt <span class="mono">serial 0</span> mot <span class="mono">serial UART1</span> ved behov.</li>
+    </ul>
+    <p class="muted small">Effektverdiene i malene er typiske, men varierer mellom modeller – sjekk alltid mot din egen VTX.</p>
+  </details>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/vtx-catalog.js"></script>
+<script src="assets/common.js"></script>
+<script>
+// Fyll mal-velger (gruppert per merke)
+const tmplSel = $("#tmpl");
+(function fillTemplates() {
+  const byBrand = {};
+  VTX_CATALOG.forEach((e, i) => { (byBrand[e.brand] ||= []).push({ e, i }); });
+  tmplSel.innerHTML = Object.entries(byBrand).map(([brand, list]) =>
+    `<optgroup label="${brand}">${list.map(({ e, i }) => `<option value="${i}">${e.model} · ${e.w} W</option>`).join("")}</optgroup>`).join("");
+})();
+
+// AUX-valg for effektbryter (value = AUX-nummer; Betaflight-indeks = nummer − 1, AUX1 = 0)
+$("#pwrAux").innerHTML = Array.from({ length: 11 }, (_, i) => `<option value="${i + 2}">AUX${i + 2}</option>`).join("");
+
+const protoName = { sa: "TBS SmartAudio", tramp: "IRC Tramp" };
+function powerValue(mw, i, proto) {
+  if (proto === "tramp") return mw;                       // Tramp: mW
+  return mw <= 0 ? 0 : Math.round(10 * Math.log10(mw));   // SmartAudio 2.1: dBm
+}
+function powerLabel(mw) {
+  if (mw === 0) return "OFF";
+  if (mw < 1000) return String(mw);
+  const w = Math.floor(mw / 1000), d = Math.round((mw / 1000 - w) * 10);
+  return d ? `${w}W${d}` : `${w}W`;
+}
+
+let curTemplate = null;
+function applyTemplate() {
+  const e = VTX_CATALOG[+tmplSel.value];
+  curTemplate = e;
+  $("#proto").value = e.proto;
+  $("#tmplWarn").innerHTML = e.generic
+    ? `<div class="note">Generisk mal – ikke en bestemt modell.</div>`
+    : `<div class="note warn small">Sjekk effekttrinnene (${e.powers.map(powerLabel).join(", ")}) mot manualen til ${e.brand} ${e.model} – de varierer mellom versjoner.</div>`;
+  fillBandChan();
+  fillPowerSelects();
+  gen();
+}
+function fillBandChan() {
+  const bands = vtxTemplateBands(curTemplate);
+  $("#dBand").innerHTML = bands.map((b, i) => `<option value="${i}">${b.name}</option>`).join("");
+  const nch = Math.max(...bands.map(b => b.f.length));
+  $("#dChan").innerHTML = Array.from({ length: nch }, (_, i) => `<option value="${i}">Kanal ${i + 1}</option>`).join("");
+}
+function fillPowerSelects() {
+  const opts = curTemplate.powers.map((mw, i) => `<option value="${i}">${powerLabel(mw)}${mw ? " (" + mw + " mW)" : ""}</option>`).join("");
+  ["#pLow", "#pMid", "#pHigh"].forEach(s => $(s).innerHTML = opts);
+  const n = curTemplate.powers.length;
+  $("#pLow").value = Math.min(1, n - 1); $("#pMid").value = Math.min(2, n - 1); $("#pHigh").value = n - 1;
+}
+
+function gen() {
+  if (!curTemplate) return;
+  const e = curTemplate, proto = $("#proto").value;
+  const bands = vtxTemplateBands(e);
+  const nch = Math.max(...bands.map(b => b.f.length));
+  const func = proto === "tramp" ? 8192 : 2048;
+  const port = +$("#uart").value;
+  const L = [];
+  L.push("# VTX-oppsett laget med FPV Hjelpemidler" + (e.generic ? "" : ` (${e.brand} ${e.model})`));
+  L.push("");
+  L.push("# serial – VTX på UART" + (port + 1));
+  L.push(`serial ${port} ${func} 115200 57600 0 115200`);
+  L.push("");
+  L.push("# vtxtable");
+  L.push(`vtxtable bands ${bands.length}`);
+  L.push(`vtxtable channels ${nch}`);
+  bands.forEach((b, i) => {
+    const fs = b.f.slice(0, nch); while (fs.length < nch) fs.push(0);
+    L.push(`vtxtable band ${i + 1} BAND_${b.letter} ${b.letter} CUSTOM ${fs.join(" ")}`);
+  });
+  L.push(`vtxtable powerlevels ${e.powers.length}`);
+  L.push(`vtxtable powervalues ${e.powers.map((mw, i) => powerValue(mw, i, proto)).join(" ")}`);
+  L.push(`vtxtable powerlabels ${e.powers.map(powerLabel).join(" ")}`);
+
+  if ($("#pwrSwitch").checked) {
+    L.push("");
+    L.push("# effekt-styring med 3-veis bryter");
+    const aux = +$("#pwrAux").value - 1; // AUX1 = 0
+    const ranges = [[900, 1150], [1350, 1650], [1850, 2100]];
+    const picks = [+$("#pLow").value, +$("#pMid").value, +$("#pHigh").value];
+    picks.forEach((p, i) => L.push(`vtx ${i} ${aux} 0 0 ${p + 1} ${ranges[i][0]} ${ranges[i][1]}`));
+  }
+
+  L.push("");
+  L.push("# standard bånd/kanal");
+  L.push(`set vtx_band = ${+$("#dBand").value + 1}`);
+  L.push(`set vtx_channel = ${+$("#dChan").value + 1}`);
+  L.push("");
+  L.push("save");
+  $("#out").value = L.join("\n") + "\n";
+}
+
+$("#pwrSwitch").addEventListener("change", () => { $("#pwrSwitchCfg").classList.toggle("hidden", !$("#pwrSwitch").checked); gen(); });
+tmplSel.addEventListener("change", applyTemplate);
+["#uart", "#proto", "#dBand", "#dChan", "#pwrAux", "#pLow", "#pMid", "#pHigh"].forEach(s => $(s).addEventListener("change", gen));
+$("#copy").onclick = () => copyText($("#out").value, $("#status"));
+$("#dl").onclick = () => download("vtx-config.txt", $("#out").value);
+
+// Mal valgt fra katalogen (via localStorage)
+const picked = load("vtx_pick", null);
+if (picked !== null) { const idx = VTX_CATALOG.findIndex(e => vtxId(e) === picked); if (idx >= 0) tmplSel.value = idx; store("vtx_pick", null); }
+applyTemplate();
+</script>
+</body>
+</html>

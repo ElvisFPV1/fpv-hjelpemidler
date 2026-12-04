@@ -5,85 +5,91 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Harmoniske frekvenser – FPV Hjelpemidler</title>
 <link rel="stylesheet" href="assets/style.css">
+<style>
+  #specWrap { position: relative; }
+  #spectrum svg { min-width: 760px; }
+  #tip {
+    position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--accent);
+    border-radius: 8px; padding: 8px 11px; font-size: 13px; z-index: 5; box-shadow: 0 6px 20px rgba(0,0,0,.5);
+    opacity: 0; transition: opacity .08s; max-width: 230px; line-height: 1.4;
+  }
+  #tip b { color: var(--accent-2); }
+  .ctrlgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+</style>
 </head>
 <body>
 <main>
   <h1>Harmoniske frekvenser</h1>
   <p class="lead">Alle sendere lekker litt signal på 2, 3, 4 … ganger sin egen frekvens – «overtoner» eller harmoniske.
-    Sender kontroll-linken din på 868 MHz, havner den 7. harmoniske rundt 6076 MHz, og den 6. rundt 5208 MHz. Treffer en
-    harmonisk video-kanalen din, kan du få støy eller striper. Men de harmoniske blir <em>raskt svakere</em> jo høyere de
-    ligger – det viser kalkulatoren tydelig.</p>
+    Treffer en harmonisk video-kanalen din, kan du få støy. Men de blir <em>raskt svakere</em> jo høyere de ligger.
+    Hold musepekeren over grafen for å se nøyaktig frekvens og styrke på hver harmonisk.</p>
 
-  <div class="intro">
-    <div>
-      <h3>Hva får du ut?</h3>
-      <p>En stor graf over kontroll-linken og alle de harmoniske, med hvor sterk hver av dem er, og hvilke video-kanaler
-        (analoge eller digitale) de treffer – farget etter hvor kraftig treffet er.</p>
-    </div>
-    <div>
-      <h3>Når er den nyttig?</h3>
-      <ul>
-        <li>Du har støy på én kanal, men ikke på andre.</li>
-        <li>Du velger video-system/kanal sammen med en bestemt styringslink.</li>
-        <li>Du bruker en kontroll-link på uvanlig frekvens.</li>
-      </ul>
+  <div class="panel">
+    <div class="ctrlgrid">
+      <div>
+        <h3 style="margin-top:0">Styringslink (kilden)</h3>
+        <select id="rcPreset" style="margin-bottom:8px"></select>
+        <div class="row">
+          <div class="field" style="margin:0"><label class="small">Senter</label>
+            <div class="input-unit"><input id="center" type="number" step="any" value="868"><span class="unit">MHz</span></div></div>
+          <div class="field" style="margin:0"><label class="small">Span</label>
+            <div class="input-unit"><input id="width" type="number" step="any" value="6.3"><span class="unit">MHz</span></div></div>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="margin-top:0">Sendereffekt</h3>
+        <select id="power">
+          <option value="10">10 mW</option><option value="25">25 mW</option><option value="50">50 mW</option>
+          <option value="100" selected>100 mW</option><option value="250">250 mW</option><option value="500">500 mW</option>
+          <option value="1000">1 W (1000 mW)</option><option value="2000">2 W (2000 mW)</option>
+        </select>
+        <div class="field" style="margin-top:10px">
+          <label class="small">Senderens filtrering: <span id="filterV"></span></label>
+          <input type="range" id="filter" min="0" max="14" step="1" value="6" style="width:100%;accent-color:var(--accent)">
+          <span class="hint">0 = nesten ufiltrert (billig/modifisert), 14 = godt filter.</span>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="margin-top:0">Video du bruker</h3>
+        <div class="chips" id="videoMode">
+          <span class="chip on" data-m="bands">Analoge bånd</span>
+          <span class="chip" data-m="chan">Bestemt kanal</span>
+          <span class="chip" data-m="digital">Digitalt system</span>
+        </div>
+        <div id="pickBands" style="margin-top:10px">
+          <label class="check"><input type="checkbox" data-g="5.8" checked> 5,8 GHz (A, B, E, F, R)</label>
+          <label class="check"><input type="checkbox" data-g="low"> Lavbånd (L, L v2, X)</label>
+          <label class="check"><input type="checkbox" data-g="3.3"> 3,3 GHz</label>
+          <label class="check"><input type="checkbox" data-g="1.3"> 1,3 GHz</label>
+        </div>
+        <div id="pickChan" class="hidden" style="margin-top:10px">
+          <div class="row"><select id="chBand"></select><select id="chNum"></select></div>
+          <span class="hint">Den eksakte kanalen du skal fly på.</span>
+        </div>
+        <div id="pickDigital" class="hidden" style="margin-top:10px">
+          <select id="digSys"></select>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div class="calc">
-    <div class="panel">
-      <h2>Styringslink (kilden)</h2>
-      <div class="field">
-        <label for="rcPreset">Hurtigvalg</label>
-        <select id="rcPreset"></select>
-      </div>
-      <div class="row">
-        <div class="field">
-          <label for="center">Senterfrekvens</label>
-          <div class="input-unit"><input id="center" type="number" step="any" value="866.5"><span class="unit">MHz</span></div>
-        </div>
-        <div class="field">
-          <label for="width">Bredde</label>
-          <div class="input-unit"><input id="width" type="number" step="any" value="7"><span class="unit">MHz</span></div>
-        </div>
-      </div>
-      <div class="field">
-        <label for="filter">Senderens filtrering: <span id="filterV"></span></label>
-        <input type="range" id="filter" min="0" max="14" step="1" value="6" style="width:100%;accent-color:var(--accent)">
-        <span class="hint">Hvor godt senderen demper sine egne harmoniske. 0 = nesten ufiltrert (billig/modifisert),
-          14 = godt filter. Påvirker hvor sterke de harmoniske blir i grafen.</span>
-      </div>
-
-      <h2 style="margin-top:20px">Video du bruker</h2>
-      <div class="chips" id="videoMode">
-        <span class="chip on" data-m="analog">Analog</span>
-        <span class="chip" data-m="digital">Digitalt system</span>
-      </div>
-      <div id="analogPick" style="margin-top:10px">
-        <label class="check"><input type="checkbox" data-g="5.8" checked> 5,8 GHz (A, B, E, F, R)</label>
-        <label class="check"><input type="checkbox" data-g="low"> Lavbånd (L, L v2, X)</label>
-        <label class="check"><input type="checkbox" data-g="3.3"> 3,3 GHz</label>
-        <label class="check"><input type="checkbox" data-g="1.3"> 1,3 GHz</label>
-      </div>
-      <div id="digitalPick" class="hidden" style="margin-top:10px">
-        <select id="digSys"></select>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>Spektrum</h2>
-      <div class="note" id="summary"></div>
+  <div class="panel" style="margin-top:16px">
+    <div class="note" id="summary"></div>
+    <div id="specWrap">
       <div class="svgwrap" id="spectrum"></div>
-      <p class="small muted">Høyden på hver søyle = hvor sterk den er i forhold til hovedsignalet (dB under). Stiplet =
-        video-kanaler. Røde treffes av en harmonisk; jo kraftigere den harmoniske er, jo mer alvorlig.</p>
+      <div id="tip"></div>
     </div>
+    <p class="small muted">Søylehøyde = styrke i forhold til hovedsignalet (dB under / % av effekt). Stiplede markører =
+      video-kanaler; røde treffes av en harmonisk. Hold pekeren over en søyle eller kanal for detaljer.</p>
   </div>
 
   <div class="panel" style="margin-top:16px">
     <div class="tabs" id="tabs">
       <button data-t="hit" class="on">Berørte kanaler</button>
       <button data-t="safe">Trygge kanaler</button>
-      <button data-t="harm">Harmoniske</button>
+      <button data-t="harm">Harmoniske (tabell)</button>
     </div>
     <div id="tab-hit"></div>
     <div id="tab-safe" class="hidden"></div>
@@ -92,15 +98,14 @@
 
   <details class="how">
     <summary>Slik regnes det ut</summary>
-    <p>For hver harmonisk n (2, 3, 4 … opp til der den faller under grafen, maks 15 og ikke over 8000 MHz):</p>
-    <div class="formula">fra = n × (senter − bredde/2)
-til = n × (senter + bredde/2)</div>
-    <p>Området blir <strong>n ganger bredere</strong> for hver harmonisk. En video-kanal regnes som berørt når dens egen
-      båndbredde overlapper området.</p>
-    <p><strong>Styrke:</strong> Harmoniske blir svakere jo høyere de ligger. Kalkulatoren bruker en representativ modell:</p>
-    <div class="formula">nivå (dB) = −20·log10(n) − filter·(n − 1)</div>
-    <p>der «filter» er glidebryteren. Dette er et <em>illustrativt</em> anslag – den virkelige styrken avhenger av senderens
-      filter, effekt og avstand mellom antennene. Poenget er å vise at 4. og 5. harmoniske som regel er mye svakere enn 2. og 3.</p>
+    <p>For hver kilde og hver harmonisk n (2, 3, 4 …, opp til den faller under grafen):</p>
+    <div class="formula">fra = n × (senter − span/2)     til = n × (senter + span/2)
+nivå (dB) = −20·log10(n) − filter·(n − 1)
+effekt (%) = 100 × 10^(nivå/10)
+effekt (mW) = sendereffekt × 10^(nivå/10)</div>
+    <p>Spennene er hentet fra ELRS-kildekoden (FHSS.cpp). «ELRS Gemini» sender på to bånd samtidig, så da vises harmoniske
+      fra begge. Styrke-modellen er <em>illustrativ</em> – virkelig nivå avhenger av senderens filter, men mønsteret
+      (rask falloff) stemmer.</p>
   </details>
 </main>
 
@@ -108,55 +113,87 @@ til = n × (senter + bredde/2)</div>
 <script src="assets/digital.js"></script>
 <script src="assets/common.js"></script>
 <script>
-const MAXF = 8000, MAXN = 15, FLOOR = -60; // dB-gulv i grafen
-let videoMode = "analog";
+const MAXN = 15, FLOOR = -60;
+let videoMode = "bands";
 
-// Hurtigvalg for styringslink (fra RC_LINKS, pluss egendefinert)
+// --- Styringslink-hurtigvalg: vanlige + Gemini + egendefinert ---
 const rcSel = $("#rcPreset");
-rcSel.innerHTML = Object.entries(RC_LINKS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")
+rcSel.innerHTML =
+  Object.entries(RC_LINKS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")
+  + Object.entries(RC_GEMINI).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")
   + `<option value="custom">Egendefinert</option>`;
 rcSel.value = "elrs868";
+
+function sources() {
+  const v = rcSel.value;
+  if (RC_GEMINI[v]) return RC_GEMINI[v].parts.map(p => ({ f: RC_LINKS[p].freq, w: RC_LINKS[p].width, label: RC_LINKS[p].name }));
+  return [{ f: num($("#center")), w: num($("#width")), label: RC_LINKS[v] ? RC_LINKS[v].name : "Egendefinert" }];
+}
 function applyRcPreset() {
-  const v = RC_LINKS[rcSel.value];
-  if (!v) return;
-  $("#center").value = v.freq; $("#width").value = v.width; calc();
+  const v = rcSel.value;
+  const gemini = !!RC_GEMINI[v], custom = v === "custom";
+  $("#center").disabled = gemini; $("#width").disabled = gemini;
+  if (RC_LINKS[v]) { $("#center").value = RC_LINKS[v].freq; $("#width").value = RC_LINKS[v].width; }
+  calc();
 }
 rcSel.addEventListener("change", applyRcPreset);
 
+// --- Video-valg ---
 fillDigitalSelect($("#digSys"));
+const ANALOG_BANDS = Object.keys(BANDS).filter(b => BANDS[b].type === "analog");
+$("#chBand").innerHTML = ANALOG_BANDS.map(b => `<option value="${b}">${BANDS[b].name}</option>`).join("");
+function fillChNum() {
+  const b = $("#chBand").value;
+  $("#chNum").innerHTML = BANDS[b].f.map((f, i) => `<option value="${i}">${BANDS[b].short}${i + 1} – ${f} MHz</option>`).join("");
+}
+$("#chBand").addEventListener("change", () => { fillChNum(); calc(); });
+fillChNum();
+
 $("#videoMode").addEventListener("click", e => {
   const c = e.target.closest(".chip"); if (!c) return;
   videoMode = c.dataset.m;
   $$("#videoMode .chip").forEach(x => x.classList.toggle("on", x === c));
-  $("#analogPick").classList.toggle("hidden", videoMode !== "analog");
-  $("#digitalPick").classList.toggle("hidden", videoMode !== "digital");
+  $("#pickBands").classList.toggle("hidden", videoMode !== "bands");
+  $("#pickChan").classList.toggle("hidden", videoMode !== "chan");
+  $("#pickDigital").classList.toggle("hidden", videoMode !== "digital");
   calc();
 });
 
 function videoChannels() {
   if (videoMode === "digital") return digitalChannelsFor($("#digSys").value);
-  const groups = new Set($$("#analogPick input[data-g]").filter(i => i.checked).map(i => i.dataset.g));
-  const bands = Object.keys(BANDS).filter(b => groups.has(BANDS[b].group) && BANDS[b].type === "analog");
-  return allChannels(bands);
+  if (videoMode === "chan") {
+    const b = $("#chBand").value, i = +$("#chNum").value;
+    return [{ band: b, ch: i + 1, f: BANDS[b].f[i], bw: BANDS[b].bw, id: b + "-" + (i + 1), label: BANDS[b].short + (i + 1) }];
+  }
+  const groups = new Set($$("#pickBands input[data-g]").filter(i => i.checked).map(i => i.dataset.g));
+  return allChannels(ANALOG_BANDS.filter(b => groups.has(BANDS[b].group)));
 }
 const bwOf = c => c.bw || (BANDS[c.band] ? BANDS[c.band].bw : 25) || 25;
 const colOf = c => c.color || (BANDS[c.band] ? BANDS[c.band].color : "#9aa4b2");
+const harmLevel = (n, filt) => -20 * Math.log10(n) - filt * (n - 1);
+const pctOf = db => 100 * Math.pow(10, db / 10);
 
-function harmLevel(n, filt) { return -20 * Math.log10(n) - filt * (n - 1); }
-
+let HARMS = [];
 function calc() {
-  const c = num($("#center")), w = num($("#width")), filt = +$("#filter").value;
+  const filt = +$("#filter").value, pw = +$("#power").value;
   $("#filterV").textContent = filt === 0 ? "0 (ufiltrert)" : filt >= 12 ? filt + " (godt filter)" : filt;
-  if (!(c > 0 && w >= 0)) return;
+  const srcs = sources().filter(s => s.f > 0 && s.w >= 0);
+  if (!srcs.length) return;
+  const srcCols = ["#ff8a3d", "#4fc3f7"];
 
   const harms = [];
-  for (let n = 2; n <= MAXN; n++) {
-    const lo = n * (c - w / 2), hi = n * (c + w / 2);
-    if (lo > MAXF) break;
-    const lvl = harmLevel(n, filt);
-    if (lvl < FLOOR - 2) continue; // for svak til å bry seg om
-    harms.push({ n, lo, hi, lvl });
-  }
+  srcs.forEach((src, si) => {
+    for (let n = 2; n <= MAXN; n++) {
+      const lo = n * (src.f - src.w / 2), hi = n * (src.f + src.w / 2);
+      if (lo > 8000) break;
+      const lvl = harmLevel(n, filt);
+      if (lvl < FLOOR - 2) continue;
+      harms.push({ n, lo, hi, lvl, src: si, srcLabel: src.label, srcF: src.f, col: srcCols[si % 2],
+        pct: pctOf(lvl), mw: pw * Math.pow(10, lvl / 10) });
+    }
+  });
+  HARMS = harms;
+
   const chans = videoChannels();
   const hitBy = new Map();
   for (const ch of chans) {
@@ -166,25 +203,22 @@ function calc() {
   }
   const hit = chans.filter(ch => hitBy.has(ch.id));
   const safe = chans.filter(ch => !hitBy.has(ch.id));
-  // sterkeste treff per kanal
   const worst = ch => Math.max(...hitBy.get(ch.id).map(h => h.lvl));
-
   const strongHits = hit.filter(ch => worst(ch) > -25);
+
   $("#summary").className = "note " + (strongHits.length ? "warn" : hit.length ? "" : "good");
   $("#summary").innerHTML = hit.length
     ? `<strong>${hit.length} av ${chans.length}</strong> video-kanaler treffes.
-       ${strongHits.length ? `<strong>${strongHits.length}</strong> av dem av en <em>sterk</em> harmonisk (over ${FLOOR < -25 ? "−25 dB" : ""}) – de bør unngås.` : "Men alle treffene er fra svake harmoniske, så risikoen er lav."}`
+       ${strongHits.length ? `<strong>${strongHits.length}</strong> av en <em>sterk</em> harmonisk – unngå dem.` : "Men alle treffene er fra svake harmoniske, så risikoen er lav."}`
     : `Ingen av de valgte video-kanalene treffes. 👍`;
 
-  drawSpectrum(c, w, harms, chans, hitBy);
+  draw(srcs, srcCols, harms, chans, hitBy, pw);
 
-  // Berørte, gruppert per harmonisk (sterkest først)
   $("#tab-hit").innerHTML = harms.slice().sort((a, b) => b.lvl - a.lvl).map(h => {
     const list = hit.filter(ch => hitBy.get(ch.id).includes(h));
     if (!list.length) return "";
-    const sev = h.lvl > -20 ? "bad" : h.lvl > -35 ? "warn" : "";
-    return `<h3>${h.n}. harmoniske <span class="muted small">${fmt(h.lo, 0)}–${fmt(h.hi, 0)} MHz · ${fmt(h.lvl, 0)} dB</span>
-      ${h.lvl > -20 ? '<span class="tag" style="color:var(--bad)">sterk</span>' : h.lvl > -35 ? '<span class="tag" style="color:var(--warn)">middels</span>' : '<span class="tag">svak</span>'}</h3>
+    const tag = h.lvl > -20 ? '<span class="tag" style="color:var(--bad)">sterk</span>' : h.lvl > -35 ? '<span class="tag" style="color:var(--warn)">middels</span>' : '<span class="tag">svak</span>';
+    return `<h3>${h.n}. harmoniske av ${fmt(h.srcF, 0)} MHz <span class="muted small">${fmt(h.lo, 0)}–${fmt(h.hi, 0)} MHz · ${fmt(h.lvl, 0)} dB · ${h.pct < 1 ? h.pct.toFixed(2) : fmt(h.pct, 0)} %</span> ${tag}</h3>
       <div class="chlist">${list.map(ch => chBadge(ch, ch.digital ? "dig" : "")).join("")}</div>`;
   }).join("") || `<p class="muted">Ingen berørte kanaler.</p>`;
 
@@ -192,54 +226,91 @@ function calc() {
     ? `<div class="chlist">${safe.map(ch => chBadge(ch, ch.digital ? "dig" : "")).join("")}</div>`
     : `<p class="muted">Alle valgte kanaler er berørt.</p>`;
 
-  $("#tab-harm").innerHTML = `<table class="t"><tr><th>Harmonisk</th><th>Fra</th><th>Til</th><th>Styrke</th><th>Treffer</th></tr>` +
-    harms.map(h => `<tr><td>${h.n}×</td><td class="num">${fmt(h.lo, 0)}</td><td class="num">${fmt(h.hi, 0)}</td>
-      <td class="num" style="color:${h.lvl > -20 ? "var(--bad)" : h.lvl > -35 ? "var(--warn)" : "var(--muted)"}">${fmt(h.lvl, 0)} dB</td>
-      <td>${hit.filter(ch => hitBy.get(ch.id).includes(h)).length} kanaler</td></tr>`).join("") + `</table>`;
+  $("#tab-harm").innerHTML = `<table class="t"><tr><th>Kilde</th><th>Harm.</th><th>Fra</th><th>Til</th><th>dB</th><th>%</th><th>mW</th></tr>` +
+    harms.map(h => `<tr><td class="small">${fmt(h.srcF, 0)} MHz</td><td>${h.n}×</td><td class="num">${fmt(h.lo, 0)}</td><td class="num">${fmt(h.hi, 0)}</td>
+      <td class="num" style="color:${h.lvl > -20 ? "var(--bad)" : h.lvl > -35 ? "var(--warn)" : "var(--muted)"}">${fmt(h.lvl, 0)}</td>
+      <td class="num">${h.pct < 1 ? h.pct.toFixed(2) : fmt(h.pct, 1)}</td><td class="num">${h.mw < 1 ? h.mw.toFixed(2) : fmt(h.mw, 1)}</td></tr>`).join("") + `</table>`;
 }
 
-function drawSpectrum(c, w, harms, chans, hitBy) {
-  const W = 680, H = 300, padL = 44, padR = 12, padT = 16, padB = 46;
+let PLOT = null;
+function draw(srcs, srcCols, harms, chans, hitBy, pw) {
+  const W = 1000, H = 440, padL = 54, padR = 16, padT = 24, padB = 56;
   const plotW = W - padL - padR, plotH = H - padT - padB;
-  const fmax = Math.min(MAXF, Math.max(6200, ...harms.map(h => h.hi)) + 100);
-  const fmin = Math.min(c, 1000) - 100;
+  const fmax = Math.min(8000, Math.max(6200, ...harms.map(h => h.hi), ...chans.map(c => c.f + bwOf(c))) + 100);
+  const fmin = Math.min(...srcs.map(s => s.f), 1000) - 100;
   const X = f => padL + (Math.min(Math.max(f, fmin), fmax) - fmin) / (fmax - fmin) * plotW;
-  const Y = db => padT + (0 - db) / (0 - FLOOR) * plotH; // 0 dB øverst, FLOOR nederst
-  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="11">`;
-  // dB-akse
-  for (let db = 0; db >= FLOOR; db -= 10) {
-    const y = Y(db);
-    s += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1d232c"/>
-      <text x="${padL - 6}" y="${y + 3}" fill="#9aa4b2" text-anchor="end">${db}</text>`;
-  }
-  s += `<text x="12" y="${padT + plotH / 2}" fill="#9aa4b2" transform="rotate(-90 12 ${padT + plotH / 2})" text-anchor="middle">dB under hovedsignal</text>`;
-  // frekvensakse
-  for (let f = 1000; f <= fmax; f += 1000) {
-    if (f < fmin) continue;
-    s += `<line x1="${X(f)}" y1="${padT}" x2="${X(f)}" y2="${H - padB}" stroke="#141922"/>
-      <text x="${X(f)}" y="${H - padB + 16}" fill="#9aa4b2" text-anchor="middle">${f / 1000} GHz</text>`;
-  }
+  const Y = db => padT + (0 - db) / (0 - FLOOR) * plotH;
   const baseY = H - padB;
-  // video-kanaler (stiplede markører fra bunnen)
+  PLOT = { X, Y, fmin, fmax, baseY };
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="12">`;
+  for (let db = 0; db >= FLOOR; db -= 10) {
+    const y = Y(db), pct = pctOf(db);
+    s += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1d232c"/>
+      <text x="${padL - 8}" y="${y + 4}" fill="#9aa4b2" text-anchor="end">${db} dB</text>
+      <text x="${W - padR}" y="${y - 2}" fill="#3a434f" text-anchor="end" font-size="10">${pct < 1 ? pct.toFixed(2) : pct.toFixed(0)} %</text>`;
+  }
+  for (let f = 1000; f <= fmax; f += 500) {
+    if (f < fmin) continue;
+    const major = f % 1000 === 0;
+    s += `<line x1="${X(f)}" y1="${padT}" x2="${X(f)}" y2="${baseY}" stroke="${major ? "#141922" : "#0f131a"}"/>`;
+    if (major) s += `<text x="${X(f)}" y="${baseY + 18}" fill="#9aa4b2" text-anchor="middle">${f / 1000} GHz</text>`;
+  }
+  s += `<text x="16" y="${padT + plotH / 2}" fill="#9aa4b2" transform="rotate(-90 16 ${padT + plotH / 2})" text-anchor="middle">Styrke under hovedsignal</text>`;
+  // video-kanaler
   for (const ch of chans) {
     const x = X(ch.f), bad = hitBy.has(ch.id);
     let col = colOf(ch);
     if (bad) { const lvl = Math.max(...hitBy.get(ch.id).map(h => h.lvl)); col = lvl > -20 ? "#ff5d5d" : lvl > -35 ? "#f5c451" : "#9aa4b2"; }
-    s += `<line x1="${x}" y1="${baseY}" x2="${x}" y2="${baseY - 14}" stroke="${col}" stroke-width="${bad ? 1.8 : 1}" stroke-dasharray="${bad ? "0" : "2 2"}"><title>${ch.label} ${fmt(ch.f, 1)} MHz${bad ? " – berørt" : ""}</title></line>`;
+    s += `<line class="vch" data-f="${ch.f}" data-label="${ch.label}" data-bad="${bad ? 1 : 0}"
+      x1="${x}" y1="${baseY}" x2="${x}" y2="${baseY - 18}" stroke="${col}" stroke-width="${bad ? 2.4 : 1.4}" stroke-dasharray="${bad ? "0" : "2 2"}"/>`;
   }
-  // hovedsignal (fundamental) på 0 dB
-  const xf = X(c);
-  s += `<rect x="${xf - Math.max(2, (X(c + w / 2) - X(c - w / 2)) / 2)}" y="${Y(0)}" width="${Math.max(4, X(c + w / 2) - X(c - w / 2))}" height="${baseY - Y(0)}" fill="#ff8a3d" opacity=".9"/>
-    <text x="${xf}" y="${Y(0) - 4}" fill="#ffb37f" text-anchor="middle" font-weight="600">1× (${fmt(c, 0)})</text>`;
-  // harmoniske som søyler med høyde = nivå
-  for (const h of harms) {
-    const cx = X((h.lo + h.hi) / 2), wPx = Math.max(3, X(h.hi) - X(h.lo));
-    const y = Y(Math.max(h.lvl, FLOOR));
+  // fundamentaler
+  srcs.forEach((src, si) => {
+    const xf = X(src.f), wPx = Math.max(5, X(src.f + src.w / 2) - X(src.f - src.w / 2));
+    s += `<rect x="${xf - wPx / 2}" y="${Y(0)}" width="${wPx}" height="${baseY - Y(0)}" fill="${srcCols[si % 2]}"/>
+      <text x="${xf}" y="${Y(0) - 6}" fill="${srcCols[si % 2]}" text-anchor="middle" font-weight="700">1× ${fmt(src.f, 0)}</text>`;
+  });
+  // harmoniske
+  harms.forEach((h, i) => {
+    const cx = X((h.lo + h.hi) / 2), wPx = Math.max(4, X(h.hi) - X(h.lo)), y = Y(Math.max(h.lvl, FLOOR));
     const col = h.lvl > -20 ? "#ff5d5d" : h.lvl > -35 ? "#f5c451" : "#6b7685";
-    s += `<rect x="${cx - wPx / 2}" y="${y}" width="${wPx}" height="${baseY - y}" fill="${col}" opacity=".85"><title>${h.n}. harmoniske: ${fmt(h.lo,0)}–${fmt(h.hi,0)} MHz, ${fmt(h.lvl,0)} dB</title></rect>
-      <text x="${cx}" y="${y - 3}" fill="${col}" text-anchor="middle" font-weight="600">${h.n}×</text>`;
-  }
-  $("#spectrum").innerHTML = s + `</svg>`;
+    s += `<rect class="harm" data-i="${i}" x="${cx - wPx / 2}" y="${y}" width="${wPx}" height="${baseY - y}" fill="${col}" opacity=".85" rx="1"/>
+      <text x="${cx}" y="${y - 4}" fill="${col}" text-anchor="middle" font-size="11" font-weight="600">${h.n}×</text>`;
+  });
+  s += `<line x1="${padL}" y1="${baseY}" x2="${W - padR}" y2="${baseY}" stroke="#2a313c"/></svg>`;
+  $("#spectrum").innerHTML = s;
+  attachHover();
+}
+
+function attachHover() {
+  const svg = $("#spectrum svg"), tip = $("#tip"), wrap = $("#specWrap");
+  if (!svg) return;
+  const show = (html, evt) => {
+    tip.innerHTML = html; tip.style.opacity = "1";
+    const r = wrap.getBoundingClientRect();
+    let x = evt.clientX - r.left + 14, y = evt.clientY - r.top + 14;
+    if (x + 240 > r.width) x = evt.clientX - r.left - 230;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  };
+  const pw = +$("#power").value;
+  svg.querySelectorAll(".harm").forEach(el => {
+    el.style.cursor = "crosshair";
+    el.addEventListener("mousemove", e => {
+      const h = HARMS[+el.dataset.i];
+      show(`<b>${h.n}. harmoniske</b> av ${fmt(h.srcF, 0)} MHz<br>
+        Frekvens: <b>${fmt(h.lo, 0)}–${fmt(h.hi, 0)} MHz</b><br>
+        Styrke: <b>${fmt(h.lvl, 1)} dB</b> under hoved­signalet<br>
+        Effekt: <b>${h.pct < 1 ? h.pct.toFixed(3) : fmt(h.pct, 1)} %</b>${pw ? ` ≈ ${h.mw < 1 ? h.mw.toFixed(2) : fmt(h.mw, 1)} mW` : ""}`, e);
+    });
+    el.addEventListener("mouseleave", () => tip.style.opacity = "0");
+  });
+  svg.querySelectorAll(".vch").forEach(el => {
+    el.style.cursor = "crosshair";
+    el.addEventListener("mousemove", e => {
+      show(`Video-kanal <b>${el.dataset.label}</b><br>${fmt(+el.dataset.f, 1)} MHz<br>${+el.dataset.bad ? '<span style="color:var(--bad)">Treffes av en harmonisk</span>' : '<span style="color:var(--good)">Trygg</span>'}`, e);
+    });
+    el.addEventListener("mouseleave", () => tip.style.opacity = "0");
+  });
 }
 
 $("#tabs").addEventListener("click", e => {
@@ -247,8 +318,9 @@ $("#tabs").addEventListener("click", e => {
   $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
   ["hit", "safe", "harm"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== b.dataset.t));
 });
-["center", "width", "filter"].forEach(id => $("#" + id).addEventListener("input", calc));
-$$("#analogPick input, #digSys").forEach(i => i.addEventListener("change", calc));
+["center", "width", "filter", "power"].forEach(id => $("#" + id).addEventListener("input", calc));
+$("#power").addEventListener("change", calc);
+$$("#pickBands input, #digSys, #chNum").forEach(i => i.addEventListener("change", calc));
 
 applyRcPreset();
 </script>

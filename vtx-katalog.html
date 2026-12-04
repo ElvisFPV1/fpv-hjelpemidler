@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VTX-katalog – FPV Hjelpemidler</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <h1>VTX-katalog</h1>
+  <p class="lead">En oversikt over vanlige analoge video-sendere med bånd og effekttrinn. Finn din, og trykk
+    «Bruk i konfigurator» for å få ferdige Betaflight-kommandoer. Jobber sammen med
+    <a href="vtx-konfigurator.html">VTX-konfiguratoren</a>.</p>
+
+  <div class="panel" style="margin-bottom:16px">
+    <div class="toolbar">
+      <input type="text" id="search" placeholder="Søk merke eller modell (f.eks. Foxeer, Unify, 2.5W)" style="flex:1;min-width:200px">
+      <select id="brand" style="width:auto"></select>
+      <select id="powerF" style="width:auto">
+        <option value="">All effekt</option><option value="0.5">≤ 0,5 W</option>
+        <option value="1">≤ 1 W</option><option value="2">≤ 2 W</option><option value="9">≥ 2 W</option>
+      </select>
+      <span class="small muted" id="count"></span>
+    </div>
+  </div>
+
+  <div id="list" class="grid"></div>
+</main>
+
+<script src="assets/data.js"></script>
+<script src="assets/vtx-catalog.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const brands = [...new Set(VTX_CATALOG.map(e => e.brand))].sort();
+$("#brand").innerHTML = `<option value="">Alle merker</option>` + brands.map(b => `<option value="${b}">${b}</option>`).join("");
+const protoName = { sa: "SmartAudio", tramp: "Tramp" };
+function pwLabel(mw) { return mw === 0 ? "pit" : mw < 1000 ? mw + " mW" : (mw / 1000).toString().replace(".", ",") + " W"; }
+
+function render() {
+  const q = $("#search").value.trim().toLowerCase();
+  const brand = $("#brand").value, pf = $("#powerF").value;
+  const list = VTX_CATALOG.filter(e => {
+    if (brand && e.brand !== brand) return false;
+    if (pf) { const w = e.w; if (pf === "9" ? w < 2 : w > +pf) return false; }
+    if (q && !(e.brand + " " + e.model).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  $("#count").textContent = `${list.length} av ${VTX_CATALOG.length}`;
+  $("#list").innerHTML = list.map(e => {
+    const bands = vtxTemplateBands(e);
+    const bandStr = bands.map(b => b.letter).join(" ");
+    const nch = Math.max(...bands.map(b => b.f.length)) * bands.length;
+    return `<div class="card" style="cursor:default">
+      <h3>${e.brand} ${e.model}${e.generic ? ' <span class="tag">mal</span>' : ''}</h3>
+      <dl class="kv" style="font-size:13.5px;margin:6px 0">
+        <dt>Effekt</dt><dd>${e.w} W · ${e.powers.map(pwLabel).join(" / ")}</dd>
+        <dt>Bånd</dt><dd>${bandStr} (${nch} kanaler)</dd>
+        <dt>Protokoll</dt><dd>${protoName[e.proto]}</dd>
+      </dl>
+      <button class="btn use" data-id="${vtxId(e)}" style="width:100%;margin-top:6px">Bruk i konfigurator →</button>
+    </div>`;
+  }).join("") || `<p class="muted">Ingen treff. Prøv et annet søk.</p>`;
+}
+$("#list").addEventListener("click", e => {
+  const b = e.target.closest(".use"); if (!b) return;
+  store("vtx_pick", b.dataset.id);
+  location.href = "vtx-konfigurator.html";
+});
+$$("#search, #brand, #powerF").forEach(i => i.addEventListener("input", render));
+render();
+</script>
+</body>
+</html>
