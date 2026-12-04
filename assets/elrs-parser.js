@@ -103,7 +103,7 @@ const ELRS = (() => {
       let defs = cstr(data, o + 144, 512).trim(), layoutAt = o + 144 + 512;
       if (defs && !defs.endsWith("}")) { // MILELRS o.l. bruker 1024 byte
         const d2 = cstr(data, o + 144, 1024).trim();
-        if (d2.endsWith("}")) { defs = d2; layoutAt = o + 144 + 1024; }
+        if (d2.endsWith("}")) { defs = d2; layoutAt = o + 144 + 1024; r.bigDefines = true; }
       }
       const layout = cstr(data, layoutAt, 2048).trim();
       try { r.defines = defs ? JSON.parse(defs) : null; } catch (e) { r.definesRaw = defs; }
@@ -135,7 +135,41 @@ const ELRS = (() => {
     r.radio = r.layout && ("radio_rfsw_ctrl" in r.layout || "power_values_dual" in r.layout) ? "LR1121 (dual-band)"
       : /LR1121/i.test(name) ? "LR1121 (dual-band)" : /2400/.test(name) ? "SX128x (2,4 GHz)" : /900|868|915/.test(name) ? "SX127x (900 MHz)" : null;
     if (r.defines && Number.isInteger(r.defines.domain)) r.domainName = DOMAINS[r.defines.domain] || "ukjent (" + r.defines.domain + ")";
+
+    // Vurder om dette ser ut som standard ELRS eller en modifisert variant
+    const scanText = td.decode(data.subarray(base, Math.min(data.length, base + 0x300000)));
+    r.auth = assessAuthenticity(r, scanText);
     return r;
+  }
+
+  /* --- Ekte ELRS eller modifisert? (heuristikk, ikke fasit) --- */
+  const MOD_MARKERS = [
+    { re: /mafia[\s_-]?lrs|mafialrs/i, name: "MafiaLRS" },
+    { re: /\bmafia\b/i, name: "Mafia-markør" },
+    { re: /MILELRS|MIL[\s_-]?ELRS/i, name: "MILELRS" },
+    { re: /jyelrs/i, name: "JYELRS" },
+    { re: /godlrs|god[\s_-]?lrs/i, name: "GodLRS" },
+    { re: /nocheck|no[\s_-]?region|unlocked[\s_-]?power|fcc[\s_-]?unlock/i, name: "opplåst region/effekt" },
+  ];
+  function assessAuthenticity(r, text) {
+    const reasons = [], found = [];
+    for (const m of MOD_MARKERS) if (m.re.test(text) || m.re.test(r.product || "") || m.re.test(r.target || "")) found.push(m.name);
+    if (r.bigDefines) found.push("utvidet defines-blokk (1024 byte)");
+    const verOk = /^[1-9]\.\d+\.\d+(-RC\d+)?$/.test(r.version || "");
+    const targetOk = /ESP|STM|UNIFIED|_TX|_RX|2400|900|LR1121/i.test(r.target || r.product || "");
+
+    if (found.length) {
+      reasons.push("Fant kjennetegn på en modifisert variant: " + found.join(", ") + ".");
+      return { level: "red", label: "Modifisert / ikke-standard ELRS", reasons };
+    }
+    if (verOk && targetOk && r.configFound) {
+      reasons.push(`Versjon (${r.version}) og target ser ut som en offisiell ELRS-utgivelse, og ingen modifikasjonsmerker ble funnet.`);
+      return { level: "green", label: "Ser ut som standard ExpressLRS", reasons };
+    }
+    if (!r.configFound) reasons.push("Fant ingen innstillingsblokk – kan være en ren/eldre firmware.");
+    if (!verOk) reasons.push("Fant ingen standard versjonsstreng.");
+    if (!targetOk) reasons.push("Target-navnet ligner ikke et vanlig ELRS-target.");
+    return { level: "yellow", label: "Usikkert – klarte ikke å bekrefte", reasons };
   }
 
   /* --- MD5 (for å sjekke bindingsfrase) --- */
@@ -173,5 +207,21 @@ const ELRS = (() => {
     return [...md5(new TextEncoder().encode(`-DMY_BINDING_PHRASE="${phrase}"`)).slice(0, 6)];
   }
 
-  return { parse, uidFromPhrase, md5, DOMAINS };
+  /** Sant hvis frasen gir nøyaktig denne UID-en. */
+  function phraseMatches(phrase, uid) {
+    const c = uidFromPhrase(phrase);
+    return uid.length >= 6 && c.every((v, i) => v === uid[i]);
+  }
+  /** Prøv en ordliste av vanlige fraser mot en UID. Returnerer frasen som treffer, eller null. */
+  const COMMON_PHRASES = [
+    "test test", "test", "elrs", "expresslrs", "ExpressLRS", "password", "passord",
+    "my binding phrase", "binding", "fpv", "drone", "1234", "12345", "123456",
+    "hello", "hello world", "secret", "admin", "crossfire", "radiomaster", "betafpv",
+  ];
+  function guessPhrase(uid, extra = []) {
+    for (const p of [...extra, ...COMMON_PHRASES]) if (phraseMatches(p, uid)) return p;
+    return null;
+  }
+
+  return { parse, uidFromPhrase, phraseMatches, guessPhrase, md5, DOMAINS, COMMON_PHRASES };
 })();

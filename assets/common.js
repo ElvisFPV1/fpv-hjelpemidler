@@ -68,10 +68,34 @@ function renderChrome() {
 
   const footer = document.createElement("footer");
   footer.innerHTML = `Norske FPV-kalkulatorer og -verktøy. Alt kjører lokalt i nettleseren din.
-    Utregningene er teoretiske anslag – virkeligheten (terreng, vær, støy, utstyr) avgjør alltid.
-    Inspirert av verktøyene på <a href="https://vtx.in.ua/igen" target="_blank" rel="noopener">vtx.in.ua</a>.
-    Følg gjeldende regler for frekvensbruk og sendereffekt (Nkom).`;
+    Utregningene er teoretiske anslag – virkeligheten (terreng, vær, støy, utstyr) avgjør alltid.`;
   document.body.append(footer);
+}
+
+/* --- Enkel kodeport (ikke ekte sikkerhet, bare en terskel) --- */
+const GATE_CODE = "6969";
+function requireCode() {
+  try { if (sessionStorage.getItem("fpvh_gate") === "ok") return; } catch (e) {}
+  const ov = document.createElement("div");
+  ov.id = "gate";
+  ov.innerHTML = `<div class="gate-box">
+      <div class="brand" style="justify-content:center;font-size:18px;margin-bottom:4px"><span class="brand-dot"></span>FPV Hjelpemidler</div>
+      <p class="muted" style="margin:0 0 14px">Skriv tilgangskoden for å bruke verktøyene.</p>
+      <input id="gateInput" type="password" inputmode="numeric" placeholder="Kode" autocomplete="off" style="text-align:center;font-size:20px;letter-spacing:4px">
+      <div id="gateMsg" class="small" style="color:var(--bad);min-height:18px;margin-top:6px"></div>
+      <button id="gateBtn" style="width:100%">Lås opp</button>
+    </div>`;
+  document.documentElement.appendChild(ov);
+  const input = ov.querySelector("#gateInput"), btn = ov.querySelector("#gateBtn"), msg = ov.querySelector("#gateMsg");
+  const tryOpen = () => {
+    if (input.value.trim() === GATE_CODE) {
+      try { sessionStorage.setItem("fpvh_gate", "ok"); } catch (e) {}
+      ov.remove();
+    } else { msg.textContent = "Feil kode."; input.value = ""; input.focus(); }
+  };
+  btn.addEventListener("click", tryOpen);
+  input.addEventListener("keydown", e => { if (e.key === "Enter") tryOpen(); });
+  setTimeout(() => input.focus(), 50);
 }
 
 /* --- Filer: lese, laste ned, slippe --- */
@@ -119,12 +143,33 @@ function load(key, fallback) {
   catch (e) { return fallback; }
 }
 
-/* --- Kanal-merke (HTML) --- */
+/* --- Kanal-merke (HTML). Virker for både analoge og digitale kanaler. --- */
 function chBadge(c, extra = "") {
   const b = BANDS[c.band];
-  return `<span class="ch ${extra}" title="${b.name}, kanal ${c.ch}">
-    <span class="band-dot" style="background:${b.color}"></span><b>${c.label}</b>
+  const color = c.color || (b ? b.color : "#9aa4b2");
+  const title = b ? `${b.name}, kanal ${c.ch}` : (c.label || "");
+  return `<span class="ch ${extra}" title="${title}">
+    <span class="band-dot" style="background:${color}"></span><b>${c.label}</b>
     <span class="f">${fmtF(c.f)} MHz</span></span>`;
 }
 
-document.addEventListener("DOMContentLoaded", renderChrome);
+/* --- Digitale video-hjelpere (brukes av flere kalkulatorer) --- */
+/** Fyll et <select> med alle digitale moduser, gruppert per system. */
+function fillDigitalSelect(sel, { blank = null } = {}) {
+  let html = blank ? `<option value="">${blank}</option>` : "";
+  for (const [sk, sys] of Object.entries(DIGITAL)) {
+    html += `<optgroup label="${sys.name}">`;
+    for (const [mk, m] of Object.entries(sys.modes))
+      html += `<option value="${sk}:${mk}">${m.label}</option>`;
+    html += `</optgroup>`;
+  }
+  sel.innerHTML = html;
+}
+/** Returner kanaler (allChannels-format) for en "sys:mode"-verdi. */
+function digitalChannelsFor(value) {
+  if (!value || !value.includes(":")) return [];
+  const [sk, mk] = value.split(":");
+  return (DIGITAL[sk] && DIGITAL[sk].modes[mk]) ? digitalChannels(sk, mk) : [];
+}
+
+document.addEventListener("DOMContentLoaded", () => { renderChrome(); requireCode(); });
