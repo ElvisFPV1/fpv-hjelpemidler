@@ -117,50 +117,63 @@ function digitalChannels(sysKey, modeKey) {
 }
 
 /* ---- Styringslink (RC-link): pakkefrekvenser og følsomhet ----
- * ELRS-tall fra expresslrs.org/info/signal-health (sensitivity limit).
- * Crossfire: produsent oppgir "opptil -130 dBm"; per-modus er anslag.
+ * Følsomhet (s): ELRS fra expresslrs.org/info/signal-health. Crossfire: "opptil -130 dBm", per-modus anslag.
+ * freq/width: senter og FHSS-span (MHz) – HENTET FRA ELRS-KILDEKODEN (src/lib/FHSS/FHSS.cpp):
+ *   2.4 GHz  2400,4–2479,4  → senter 2440, span 79
+ *   FCC915   903,5–926,9    → senter 915,  span 23,4
+ *   AU915    915,5–926,9    → senter 921,  span 11,4
+ *   EU868    863,275–869,575→ senter 868,  span 6,3
+ *   EU433    433,1–434,45   → senter 434,  span 1,35
+ * Merk: selve LoRa-signalet er smalt (~0,8–1,6 MHz), men linken hopper (FHSS) over hele spennet,
+ * så for harmonisk-beregning er spennet det relevante.
  */
 const RC_LINKS = {
   "elrs24": {
-    name: "ExpressLRS 2,4 GHz", freq: 2440, width: 80,
+    name: "ExpressLRS 2,4 GHz", freq: 2440, width: 79, band: "2.4",
     rates: [
       { r: "50 Hz", s: -115 }, { r: "150 Hz", s: -112 }, { r: "250 Hz", s: -108 },
       { r: "333 Hz Full", s: -105 }, { r: "500 Hz", s: -105 }, { r: "F500 (FLRC)", s: -104 },
       { r: "F1000 (FLRC)", s: -104 }, { r: "D250", s: -104 }, { r: "D500", s: -104 },
     ],
   },
-  "elrs900": {
-    name: "ExpressLRS 900 MHz", freq: 915, width: 7,
+  "elrs915": {
+    name: "ExpressLRS 915 MHz (FCC)", freq: 915, width: 23.4, band: "900",
     rates: [
       { r: "25 Hz", s: -123 }, { r: "50 Hz", s: -120 }, { r: "100 Hz Full", s: -117 },
       { r: "150 Hz", s: -112 }, { r: "200 Hz Full", s: -112 }, { r: "K1000 Full (FSK)", s: -101 },
     ],
   },
   "elrs868": {
-    name: "ExpressLRS 868 MHz (EU)", freq: 866.5, width: 7,
+    name: "ExpressLRS 868 MHz (EU)", freq: 868, width: 6.3, band: "900",
     rates: [
       { r: "25 Hz", s: -123 }, { r: "50 Hz", s: -120 }, { r: "100 Hz Full", s: -117 }, { r: "150 Hz", s: -112 },
     ],
   },
   "crossfire": {
-    name: "TBS Crossfire 915 MHz", freq: 915, width: 5,
+    name: "TBS Crossfire 915 MHz", freq: 915, width: 24, band: "900",
     rates: [
       { r: "50 Hz", s: -130 }, { r: "150 Hz", s: -122 }, { r: "Dynamisk", s: -130 },
     ],
-    note: "TBS oppgir «opptil -130 dBm». Per-modus er anslag.",
+    note: "TBS oppgir «opptil -130 dBm». Per-modus og span er anslag (Crossfire hopper også over 900-båndet).",
   },
   "crossfire868": {
-    name: "TBS Crossfire 868 MHz (EU)", freq: 868, width: 5,
+    name: "TBS Crossfire 868 MHz (EU)", freq: 868, width: 7, band: "900",
     rates: [
       { r: "50 Hz", s: -130 }, { r: "150 Hz", s: -122 }, { r: "Dynamisk", s: -130 },
     ],
-    note: "TBS oppgir «opptil -130 dBm». Per-modus er anslag.",
+    note: "TBS oppgir «opptil -130 dBm». Per-modus og span er anslag.",
   },
   "tracer": {
-    name: "TBS Tracer 2,4 GHz", freq: 2440, width: 80,
+    name: "TBS Tracer 2,4 GHz", freq: 2440, width: 79, band: "2.4",
     rates: [
       { r: "50 Hz", s: -122 }, { r: "150 Hz", s: -117 }, { r: "250 Hz", s: -112 },
     ],
     note: "Anslag basert på Tracer-dokumentasjon.",
   },
+};
+
+/* ELRS Gemini / dual-band: sender på begge bånd samtidig. */
+const RC_GEMINI = {
+  "gemini868": { name: "ELRS Gemini: 868 + 2,4 GHz", parts: ["elrs868", "elrs24"] },
+  "gemini915": { name: "ELRS Gemini: 915 + 2,4 GHz", parts: ["elrs915", "elrs24"] },
 };
