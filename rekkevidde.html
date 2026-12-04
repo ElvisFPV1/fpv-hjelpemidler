@@ -9,153 +9,223 @@
 <body>
 <main>
   <h1>Rekkevidde-kalkulator</h1>
-  <p class="lead">Hvor langt kan signalet nå? Kalkulatoren setter opp et såkalt <em>link-budsjett</em>:
-    hvor mye signal som sendes ut, hvor mye antennene hjelper, og hvor svakt signal mottakeren klarer
-    å bruke. Forskjellen er hvor mye signal som kan «forsvinne» på veien – og det gir avstanden.</p>
+  <p class="lead">Hvor langt når signalet? Velg om du vil regne på <strong>styringslinken</strong> (Crossfire/ELRS med
+    pakkefrekvens), <strong>analog video</strong>, eller <strong>digital video</strong>. For analog og styringslink setter
+    kalkulatoren opp et link-budsjett. For digital video har systemene en <em>hard grense</em> fra produsenten – den vises tydelig.</p>
 
-  <div class="intro">
-    <div>
-      <h3>Hva får du ut?</h3>
-      <p>En teoretisk maksimal rekkevidde i fri luft, og et mer realistisk anslag med sikkerhetsmargin.
-        Du ser også hva som gir mest ekstra rekkevidde.</p>
-    </div>
-    <div>
-      <h3>Når er den nyttig?</h3>
-      <ul>
-        <li>Før du kjøper ny VTX, antenne eller mottaker.</li>
-        <li>For å forstå at dobbel effekt <em>ikke</em> gir dobbel rekkevidde.</li>
-        <li>For å sammenligne ELRS-innstillinger (pakkefrekvens).</li>
-      </ul>
+  <div class="panel" style="margin-bottom:16px">
+    <div class="chips" id="kind">
+      <span class="chip on" data-k="rc">Styringslink (RC)</span>
+      <span class="chip" data-k="analog">Analog video</span>
+      <span class="chip" data-k="digital">Digital video</span>
     </div>
   </div>
 
-  <div class="calc">
+  <!-- ========== RC og analog: link-budsjett ========== -->
+  <div class="calc" id="budgetUI">
     <div class="panel">
       <h2>Inndata</h2>
-      <div class="field">
-        <label>Hurtigvalg for system</label>
-        <div class="chips" id="presets">
-          <span class="chip" data-f="5800" data-s="-90">Analog video 5,8 GHz</span>
-          <span class="chip" data-f="1280" data-s="-90">Analog video 1,3 GHz</span>
-          <span class="chip" data-f="2440" data-s="-105">ELRS 2,4 GHz 500 Hz</span>
-          <span class="chip" data-f="2440" data-s="-108">ELRS 2,4 GHz 250 Hz</span>
-          <span class="chip" data-f="868" data-s="-112">ELRS 868 MHz 200 Hz</span>
-          <span class="chip" data-f="868" data-s="-120">ELRS 868 MHz 50 Hz</span>
+
+      <div id="rcControls">
+        <div class="field">
+          <label for="rcSys">System</label>
+          <select id="rcSys"></select>
         </div>
-        <span class="hint">Fyller inn frekvens og mottaker-følsomhet med omtrentlige typiske verdier.</span>
+        <div class="field">
+          <label for="rcRate">Pakkefrekvens</label>
+          <select id="rcRate"></select>
+          <span class="hint">Lavere pakkefrekvens = mer følsom mottaker = lengre rekkevidde, men høyere latens.</span>
+        </div>
       </div>
+
+      <div id="analogControls" class="hidden">
+        <div class="field">
+          <label for="aFreq">Frekvens</label>
+          <div class="input-unit"><input id="aFreq" type="number" step="any" value="5800"><span class="unit">MHz</span></div>
+          <div class="chips" data-for="aFreq">
+            <span class="chip" data-v="1280">1,3 GHz</span><span class="chip" data-v="3300">3,3 GHz</span><span class="chip" data-v="5800">5,8 GHz</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="aSens">Mottakerens følsomhet</label>
+          <div class="input-unit"><input id="aSens" type="number" step="any" value="-90"><span class="unit">dBm</span></div>
+          <span class="hint">Analog gir «snø» gradvis; ca. -90 dBm er en vanlig brukbar grense.</span>
+        </div>
+      </div>
+
       <div class="field">
         <label for="pw">Sendereffekt</label>
-        <div class="input-unit"><input id="pw" type="number" step="any" value="400"><span class="unit">mW</span></div>
+        <div class="input-unit"><input id="pw" type="number" step="any" value="250"><span class="unit">mW</span></div>
         <div class="chips" data-for="pw">
-          <span class="chip" data-v="25">25</span><span class="chip" data-v="100">100</span>
-          <span class="chip" data-v="250">250</span><span class="chip" data-v="400">400</span>
-          <span class="chip" data-v="600">600</span><span class="chip" data-v="1000">1000</span>
+          <span class="chip" data-v="25">25</span><span class="chip" data-v="100">100</span><span class="chip" data-v="250">250</span>
+          <span class="chip" data-v="500">500</span><span class="chip" data-v="1000">1000</span><span class="chip" data-v="2000">2000</span>
         </div>
-        <span class="hint">Effekten senderen er stilt inn på (VTX på dronen, eller radiosenderen for kontroll).</span>
       </div>
       <div class="row">
-        <div class="field">
-          <label for="gt">Antenne på sender</label>
-          <div class="input-unit"><input id="gt" type="number" step="any" value="2"><span class="unit">dBi</span></div>
-        </div>
-        <div class="field">
-          <label for="gr">Antenne på mottaker</label>
-          <div class="input-unit"><input id="gr" type="number" step="any" value="2"><span class="unit">dBi</span></div>
-        </div>
+        <div class="field"><label for="gt">Antenne sender</label>
+          <div class="input-unit"><input id="gt" type="number" step="any" value="2"><span class="unit">dBi</span></div></div>
+        <div class="field"><label for="gr">Antenne mottaker</label>
+          <div class="input-unit"><input id="gr" type="number" step="any" value="2"><span class="unit">dBi</span></div></div>
       </div>
-      <p class="hint muted small" style="margin-top:-6px">Vanlig rundstrålende (pinwheel, dipol): ca. 1–3 dBi.
-        Patch: 7–9 dBi. Helical/Yagi: 10–14 dBi.</p>
-      <div class="field">
-        <label for="sens">Mottakerens følsomhet</label>
-        <div class="input-unit"><input id="sens" type="number" step="any" value="-90"><span class="unit">dBm</span></div>
-        <span class="hint">Det svakeste signalet mottakeren kan bruke. Mer negativt tall = bedre mottaker.</span>
-      </div>
-      <div class="row">
-        <div class="field">
-          <label for="loss">Ekstra tap</label>
-          <div class="input-unit"><input id="loss" type="number" step="any" value="0"><span class="unit">dB</span></div>
-          <span class="hint">Kabler, kropp, feil polarisering (f.eks. 3–6 dB).</span>
-        </div>
-        <div class="field">
-          <label for="freq">Frekvens</label>
-          <div class="input-unit"><input id="freq" type="number" step="any" value="5800"><span class="unit">MHz</span></div>
-        </div>
-      </div>
+      <p class="hint muted small" style="margin-top:-6px">Rundstrålende 1–3 dBi · patch 7–9 · helical/Yagi 10–14.</p>
+      <div class="field"><label for="loss">Ekstra tap</label>
+        <div class="input-unit"><input id="loss" type="number" step="any" value="0"><span class="unit">dB</span></div>
+        <span class="hint">Kabler, kropp, feil polarisering (3–6 dB).</span></div>
     </div>
 
     <div class="panel">
       <h2>Resultat</h2>
       <div class="result-big">
-        <div class="stat"><div class="k">Sendereffekt</div><div class="v" id="dbm">–</div></div>
+        <div class="stat"><div class="k" id="kDbm">Sendereffekt</div><div class="v" id="dbm">–</div></div>
         <div class="stat"><div class="k">Tåler tap på veien</div><div class="v" id="pl">–</div></div>
-        <div class="stat"><div class="k">Teoretisk maks (fri luft)</div><div class="v" id="dmax">–</div>
-          <div class="e">Perfekte forhold, ingen margin</div></div>
-        <div class="stat main"><div class="k">Realistisk anslag</div><div class="v" id="dreal">–</div>
-          <div class="e">Med 10 dB sikkerhetsmargin</div></div>
+        <div class="stat"><div class="k">Teoretisk maks (fri luft)</div><div class="v" id="dmax">–</div><div class="e">Perfekte forhold</div></div>
+        <div class="stat main"><div class="k">Realistisk anslag</div><div class="v" id="dreal">–</div><div class="e">Med 10 dB margin</div></div>
       </div>
+      <div id="rcNote"></div>
       <h3>Hva gir mer rekkevidde?</h3>
       <table class="t" id="whatif"></table>
-      <div class="note">Hver gang du legger til 6 dB, dobles rekkevidden. Å doble effekten gir bare +3 dB
-        (ca. 41 % lenger). Bedre antenner hjelper i <em>begge</em> retninger og er ofte billigere enn mer effekt.</div>
+      <div class="note">Hver +6 dB dobler rekkevidden. Å doble effekten gir bare +3 dB (≈ 41 % lenger). Bedre antenner
+        hjelper i <em>begge</em> retninger og er ofte billigere enn mer effekt.</div>
+    </div>
+  </div>
+
+  <!-- ========== Digital video ========== -->
+  <div class="calc hidden" id="digitalUI">
+    <div class="panel">
+      <h2>Digitalt system</h2>
+      <div class="field">
+        <label for="dSys">System</label>
+        <select id="dSys"></select>
+      </div>
+      <div class="field">
+        <label for="dRegion">Regelverk</label>
+        <select id="dRegion"><option value="FCC">FCC (USA, høy effekt)</option><option value="CE">CE (EU, lav effekt)</option></select>
+        <span class="hint">Avgjør maks tillatt effekt – og dermed produsentens oppgitte rekkevidde.</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Rekkevidde</h2>
+      <div id="digOut"></div>
     </div>
   </div>
 
   <details class="how">
     <summary>Slik regnes det ut</summary>
-    <div class="formula">Effekt (dBm)    = 10 × log10(mW)
-Maks tap (dB)   = effekt + antenne(sender) + antenne(mottaker) − følsomhet − ekstra tap
-Fri-luft-tap    = 32,44 + 20·log10(d km) + 20·log10(f MHz)
-⇒ d (km)        = 10 ^ ((maks tap − 32,44 − 20·log10(f)) / 20)</div>
-    <p>«Realistisk» trekker fra 10 dB ekstra (fading-margin) før avstanden regnes ut – det tilsvarer omtrent
-      en tredjedel av teoretisk avstand. I virkeligheten spiller terreng, Fresnel-sonen
-      (<a href="fresnel.html">se egen kalkulator</a>), støy og polarisering stor rolle.</p>
-    <p>Følsomhet for ELRS er omtrentlige verdier for hver pakkefrekvens. Analog video gir «snø» lenge
-      før bildet forsvinner helt, så grensen der er glidende.</p>
+    <p><strong>Styringslink og analog video (link-budsjett):</strong></p>
+    <div class="formula">Effekt (dBm)  = 10 × log10(mW)
+Maks tap (dB) = effekt + antenne(TX) + antenne(RX) − følsomhet − ekstra tap
+Fri-luft-tap  = 32,44 + 20·log10(d km) + 20·log10(f MHz)
+⇒ d (km)      = 10 ^ ((maks tap − 32,44 − 20·log10(f)) / 20)</div>
+    <p>«Realistisk» trekker fra 10 dB margin. ELRS-følsomheten per pakkefrekvens er fra expresslrs.org (signal-health).
+      Crossfire oppgir «opptil -130 dBm»; per-modus er anslag.</p>
+    <p><strong>Digital video:</strong> Digitale systemer har ikke glidende «snø» som analog – bildet er perfekt helt til
+      det plutselig fryser og forsvinner (en «cliff»). Derfor viser kalkulatoren produsentens oppgitte maks rekkevidde
+      som den harde grensen, ikke et link-budsjett. DJI har i tillegg en innebygd fastvaregrense.</p>
   </details>
 </main>
 
 <script src="assets/data.js"></script>
+<script src="assets/digital.js"></script>
 <script src="assets/common.js"></script>
 <script>
-const MARGIN = 10;
+let kind = "rc", MARGIN = 10;
+
+// Fyll RC-system og rater
+const rcSysSel = $("#rcSys"), rcRateSel = $("#rcRate");
+rcSysSel.innerHTML = Object.entries(RC_LINKS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
+function fillRates() {
+  const sys = RC_LINKS[rcSysSel.value];
+  rcRateSel.innerHTML = sys.rates.map((r, i) => `<option value="${i}">${r.r} (${r.s} dBm)</option>`).join("");
+}
+rcSysSel.addEventListener("change", () => { fillRates(); calc(); });
+rcRateSel.addEventListener("change", calc);
+fillRates();
+
+// Fyll digital-system
+const dSysSel = $("#dSys");
+dSysSel.innerHTML = Object.entries(DIGITAL).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
+dSysSel.value = "O4";
+
+$("#kind").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  kind = c.dataset.k;
+  $$("#kind .chip").forEach(x => x.classList.toggle("on", x === c));
+  $("#budgetUI").classList.toggle("hidden", kind === "digital");
+  $("#digitalUI").classList.toggle("hidden", kind !== "digital");
+  $("#rcControls").classList.toggle("hidden", kind !== "rc");
+  $("#analogControls").classList.toggle("hidden", kind !== "analog");
+  calc();
+});
+
+function linkParams() {
+  if (kind === "rc") {
+    const sys = RC_LINKS[rcSysSel.value], rate = sys.rates[+rcRateSel.value];
+    return { f: sys.freq, sens: rate.s, label: `${sys.name} · ${rate.r}`, note: sys.note };
+  }
+  return { f: num($("#aFreq")), sens: num($("#aSens")), label: "Analog video", note: null };
+}
+
 function dist(pathLoss, f) { return Math.pow(10, (pathLoss - 32.44 - 20 * log10(f)) / 20); }
 function km(v) { return v >= 10 ? fmtFix(v, 0) : v >= 1 ? fmtFix(v, 1) : fmtFix(v, 2); }
-function calc() {
-  const pw = num($("#pw")), gt = num($("#gt")), gr = num($("#gr")), s = num($("#sens")),
-        loss = num($("#loss")), f = num($("#freq"));
-  if ([pw, gt, gr, s, loss, f].some(v => !Number.isFinite(v)) || pw <= 0 || f <= 0) return;
+
+function calcBudget() {
+  const lp = linkParams();
+  const pw = num($("#pw")), gt = num($("#gt")), gr = num($("#gr")), loss = num($("#loss"));
+  if ([pw, gt, gr, loss, lp.f, lp.sens].some(v => !Number.isFinite(v)) || pw <= 0 || lp.f <= 0) return;
   const dbm = mwToDbm(pw);
-  const pl = dbm + gt + gr - s - loss;
-  const dmax = dist(pl, f), dreal = dist(pl - MARGIN, f);
+  const pl = dbm + gt + gr - lp.sens - loss;
+  const dmax = dist(pl, lp.f), dreal = dist(pl - MARGIN, lp.f);
+  $("#kDbm").textContent = "Sendereffekt";
   $("#dbm").innerHTML = fmtFix(dbm, 1) + "<small>dBm</small>";
   $("#pl").innerHTML = fmtFix(pl, 1) + "<small>dB</small>";
   $("#dmax").innerHTML = km(dmax) + "<small>km</small>";
   $("#dreal").innerHTML = km(dreal) + "<small>km</small>";
+  $("#rcNote").innerHTML = `<div class="note"><strong>${lp.label}</strong> · ${fmt(lp.f, 0)} MHz · følsomhet ${lp.sens} dBm.
+    ${lp.note ? `<span class="small muted">${lp.note}</span>` : ""}</div>`;
   const rows = [
     ["Dobbel effekt (" + fmt(pw * 2) + " mW)", 3],
     ["Fire ganger effekt (" + fmt(pw * 4) + " mW)", 6],
-    ["Patch-antenne på mottaker (+6 dB)", 6],
+    ["Patch på mottaker (+6 dB)", 6],
     ["Mottaker 3 dB mer følsom", 3],
-    ["Feil polarisering / kropp i veien (−6 dB)", -6],
+    ["Feil polarisering / kropp (−6 dB)", -6],
   ];
+  if (kind === "rc") rows.unshift(["Én pakkefrekvens lavere (≈ +6 dB)", 6]);
   $("#whatif").innerHTML = `<tr><th>Endring</th><th>dB</th><th>Realistisk</th><th>Forskjell</th></tr>` +
-    rows.map(([t, d]) => {
-      const nd = dist(pl - MARGIN + d, f);
-      const pct = (nd / dreal - 1) * 100;
-      return `<tr><td>${t}</td><td class="num">${d > 0 ? "+" : ""}${d}</td><td class="num">${km(nd)} km</td>
+    rows.map(([t, dd]) => {
+      const nd = dist(pl - MARGIN + dd, lp.f), pct = (nd / dreal - 1) * 100;
+      return `<tr><td>${t}</td><td class="num">${dd > 0 ? "+" : ""}${dd}</td><td class="num">${km(nd)} km</td>
         <td class="num" style="color:${pct >= 0 ? "var(--good)" : "var(--bad)"}">${pct >= 0 ? "+" : ""}${fmt(pct, 0)} %</td></tr>`;
     }).join("");
 }
-$("#presets").addEventListener("click", e => {
-  const c = e.target.closest(".chip"); if (!c) return;
-  $("#freq").value = c.dataset.f; $("#sens").value = c.dataset.s;
-  $$("#presets .chip").forEach(x => x.classList.toggle("on", x === c)); calc();
-});
+
+function calcDigital() {
+  const sys = DIGITAL[dSysSel.value], region = $("#dRegion").value;
+  const r = region === "FCC" ? sys.rangeFCC : sys.rangeCE;
+  let html = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+    <span class="sys-dot" style="background:${sys.color}"></span><strong>${sys.name}</strong>
+    <span class="muted small">${sys.models}</span></div>`;
+  if (r != null) {
+    html += `<div class="result-big"><div class="stat main"><div class="k">Produsentens maks (${region})</div>
+      <div class="v">${km(r)}<small>km</small></div><div class="e">Hard grense</div></div></div>`;
+  } else {
+    html += `<div class="note">Produsenten oppgir ingen fast maks-rekkevidde for dette systemet – den avhenger av effekt og antenner.</div>`;
+  }
+  html += `<div class="cutoff"><strong>⚠ Hard grense (digital cliff):</strong> Digital video gir ikke gradvis «snø» som analog.
+    Bildet er perfekt helt til det plutselig <strong>fryser og forsvinner</strong>. Planlegg god margin – snu lenge før grensen.
+    <br><span class="small muted" style="margin-top:4px;display:block">${sys.rangeNote}</span></div>`;
+  html += `<p class="small muted">Tallene er produsentoppgitte, målt i åpent terreng uten forstyrrelser. Terreng, antenner og
+    vær avgjør i praksis. Sammenlign gjerne styringslinkens rekkevidde (fanen «Styringslink») – ofte er det <em>video</em>
+    som ryker først på digital, mens styringen holder lenger.</p>`;
+  $("#digOut").innerHTML = html;
+}
+
+function calc() { if (kind === "digital") calcDigital(); else calcBudget(); }
+
 $$(".chips[data-for]").forEach(box => box.addEventListener("click", e => {
   const c = e.target.closest(".chip"); if (!c) return; $("#" + box.dataset.for).value = c.dataset.v; calc();
 }));
-$$("input").forEach(i => i.addEventListener("input", calc));
+$$("#budgetUI input").forEach(i => i.addEventListener("input", calc));
+$$("#dSys, #dRegion").forEach(i => i.addEventListener("change", calcDigital));
 calc();
 </script>
 </body>

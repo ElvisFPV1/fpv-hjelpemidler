@@ -9,22 +9,23 @@
 <body>
 <main>
   <h1>Fresnel-sone-kalkulator</h1>
-  <p class="lead">Radiosignalet går ikke i en tynn strek, men i en «pølse» rundt sikteleinja mellom deg og dronen.
-    Denne pølsen kalles Fresnel-sonen. Ligger det trær, bakke eller bygg inne i den, blir signalet svakere –
-    selv om du fortsatt <em>ser</em> dronen.</p>
+  <p class="lead">Radiosignalet går ikke i en tynn strek, men i en «pølse» rundt sikteleinja mellom deg og dronen –
+    Fresnel-sonen. Ligger det trær, bakke eller bygg inne i den, blir signalet svakere selv om du fortsatt
+    <em>ser</em> dronen. Her kan du regne på både <strong>styringslinken</strong> og <strong>videolinken</strong> samtidig,
+    siden de ofte ligger på helt ulike frekvenser.</p>
 
   <div class="intro">
     <div>
       <h3>Hva får du ut?</h3>
-      <p>Hvor tykk Fresnel-sonen er på det bredeste (midt mellom deg og dronen), og hvor mye
-        som minst må være fritt for hindringer.</p>
+      <p>Hvor tykk Fresnel-sonen er for hver link, hvor mye som minst må være fritt, og hvor høyt sikteleinja bør ligge.
+        Den lave frekvensen (ofte styringslinken) krever mest klaring.</p>
     </div>
     <div>
       <h3>Når er den nyttig?</h3>
       <ul>
-        <li>Du mister bilde når du flyr lavt langt unna.</li>
+        <li>Du mister bilde eller styring når du flyr lavt langt unna.</li>
         <li>Du vil vite hvor høyt du (eller antennen) bør stå.</li>
-        <li>Du sammenligner 1,3 / 2,4 / 5,8 GHz for lange flyturer.</li>
+        <li>Du sammenligner styringslink (868/915 MHz) mot video (5,8 GHz).</li>
       </ul>
     </div>
   </div>
@@ -33,34 +34,43 @@
     <div class="panel">
       <h2>Inndata</h2>
       <div class="field">
-        <label for="freq">Frekvens</label>
-        <div class="input-unit"><input id="freq" type="number" step="any" value="5800"><span class="unit">MHz</span></div>
-        <div class="chips" data-for="freq">
-          <span class="chip" data-v="868">868</span><span class="chip" data-v="915">915</span>
-          <span class="chip" data-v="1280">1280</span><span class="chip" data-v="2440">2440</span>
-          <span class="chip" data-v="3300">3300</span><span class="chip" data-v="5800">5800</span>
-        </div>
-        <span class="hint">Frekvensen på signalet du vil sjekke (video eller kontroll).</span>
-      </div>
-      <div class="field">
         <label for="dist">Avstand til dronen</label>
         <div class="input-unit"><input id="dist" type="number" step="any" value="2"><span class="unit">km</span></div>
         <span class="hint">Rett linje fra antennen din til dronen.</span>
+      </div>
+
+      <h3>Styringslink (RC)</h3>
+      <label class="check"><input type="checkbox" id="rcOn" checked> Ta med styringslinken</label>
+      <div class="field">
+        <div class="input-unit"><input id="rcFreq" type="number" step="any" value="868"><span class="unit">MHz</span></div>
+        <div class="chips" data-for="rcFreq">
+          <span class="chip" data-v="433">433</span><span class="chip" data-v="868">868</span>
+          <span class="chip" data-v="915">915</span><span class="chip" data-v="2440">2,4 GHz</span>
+        </div>
+      </div>
+
+      <h3>Videolink</h3>
+      <label class="check"><input type="checkbox" id="vidOn" checked> Ta med videolinken</label>
+      <div class="chips" id="vidMode">
+        <span class="chip on" data-m="analog">Analog</span>
+        <span class="chip" data-m="digital">Digitalt system</span>
+      </div>
+      <div id="vidAnalog" style="margin-top:10px">
+        <div class="input-unit"><input id="vidFreq" type="number" step="any" value="5800"><span class="unit">MHz</span></div>
+        <div class="chips" data-for="vidFreq">
+          <span class="chip" data-v="1280">1,3 GHz</span><span class="chip" data-v="3300">3,3 GHz</span>
+          <span class="chip" data-v="4990">X 4,99</span><span class="chip" data-v="5800">5,8 GHz</span>
+        </div>
+      </div>
+      <div id="vidDigital" class="hidden" style="margin-top:10px">
+        <select id="vidSys"></select>
+        <span class="hint">Bruker systemets representative senterfrekvens.</span>
       </div>
     </div>
 
     <div class="panel">
       <h2>Resultat</h2>
-      <div class="result-big">
-        <div class="stat"><div class="k">Full Fresnel-sone (radius)</div><div class="v" id="r100">–</div>
-          <div class="e">Helt fri sone = fullt signal</div></div>
-        <div class="stat"><div class="k">80 % fri</div><div class="v" id="r80">–</div>
-          <div class="e">Svært godt</div></div>
-        <div class="stat main"><div class="k">60 % fri (minimum)</div><div class="v" id="r60">–</div>
-          <div class="e">Under dette faller signalet merkbart</div></div>
-        <div class="stat"><div class="k">Jordkrumning midt på</div><div class="v" id="bulge">–</div>
-          <div class="e">Bakken «buler» opp mot sikteleinja</div></div>
-      </div>
+      <div id="results"></div>
       <div class="svgwrap" id="drawing"></div>
       <div class="note" id="advice"></div>
     </div>
@@ -70,55 +80,103 @@
     <summary>Slik regnes det ut</summary>
     <p>Radius på første Fresnel-sone på det bredeste punktet (midt mellom sender og mottaker):</p>
     <div class="formula">r (m) = 17,32 × √( d (km) / (4 × f (GHz)) )</div>
-    <p>Tommelfingerregelen er at minst 60 % av sonen skal være fri for hindringer. Lavere frekvens gir
-      <strong>tykkere</strong> sone – derfor trenger 868 MHz mer klaring enn 5,8 GHz, selv om lav frekvens
-      ellers går bedre gjennom og rundt ting.</p>
-    <p>Jordkrumningen midt på strekningen regnes med standard-atmosfære (k = 4/3):</p>
-    <div class="formula">h (m) ≈ d (km)² / (8 × 8,5)  ≈ 0,0147 × d²</div>
-    <p>For at sonen skal være fri over flat mark, må sikteleinja midt på ligge minst
-      <em>60 %-radius + jordkrumning</em> over bakken.</p>
+    <p>Minst 60 % av sonen bør være fri for hindringer. Lavere frekvens gir <strong>tykkere</strong> sone – derfor trenger
+      en 868 MHz styringslink mer klaring enn 5,8 GHz video, selv om lav frekvens ellers går bedre rundt ting.</p>
+    <p>Jordkrumningen midt på strekningen (standardatmosfære, k = 4/3):</p>
+    <div class="formula">h (m) ≈ d (km)² / (8 × 8,5) ≈ 0,0147 × d²</div>
+    <p>Sikteleinja midt på bør ligge minst <em>60 %-radius + jordkrumning</em> over bakken – regnet for den linken som
+      krever mest (lavest frekvens).</p>
   </details>
 </main>
 
 <script src="assets/data.js"></script>
+<script src="assets/digital.js"></script>
 <script src="assets/common.js"></script>
 <script>
+let vidMode = "analog";
+fillDigitalSelect($("#vidSys"));
+$("#vidSys").value = "O3:std2010";
+
+$("#vidMode").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  vidMode = c.dataset.m;
+  $$("#vidMode .chip").forEach(x => x.classList.toggle("on", x === c));
+  $("#vidAnalog").classList.toggle("hidden", vidMode !== "analog");
+  $("#vidDigital").classList.toggle("hidden", vidMode !== "digital");
+  calc();
+});
+
+function videoFreq() {
+  if (vidMode === "digital") {
+    const chs = digitalChannelsFor($("#vidSys").value);
+    if (!chs.length) return NaN;
+    return chs.reduce((s, c) => s + c.f, 0) / chs.length; // representativt senter
+  }
+  return num($("#vidFreq"));
+}
+
+const fresnel = (d, f) => 17.32 * Math.sqrt(d / (4 * f / 1000));
+
 function calc() {
-  const f = num($("#freq")), d = num($("#dist"));
-  if (!(f > 0 && d > 0)) return;
-  const r = 17.32 * Math.sqrt(d / (4 * f / 1000));
+  const d = num($("#dist"));
+  if (!(d > 0)) return;
   const bulge = d * d / (8 * 8.5);
-  $("#r100").innerHTML = fmtFix(r, 1) + "<small>m</small>";
-  $("#r80").innerHTML = fmtFix(r * 0.8, 1) + "<small>m</small>";
-  $("#r60").innerHTML = fmtFix(r * 0.6, 1) + "<small>m</small>";
-  $("#bulge").innerHTML = fmtFix(bulge, 1) + "<small>m</small>";
-  const need = r * 0.6 + bulge;
-  $("#advice").innerHTML = `Over flat mark bør sikteleinja ligge minst <strong>${fmtFix(need, 1)} m</strong>
-    over bakken midt på strekningen (${fmt(d / 2, 2)} km ut). Står du på bakken med antennen i 1,5 m
-    høyde, må dronen derfor fly ganske høyt – eller så bør du stå på et høydedrag.`;
-  draw(r, d);
+  const links = [];
+  if ($("#rcOn").checked) { const f = num($("#rcFreq")); if (f > 0) links.push({ name: "Styringslink", f, col: "#4fc3f7" }); }
+  if ($("#vidOn").checked) { const f = videoFreq(); if (f > 0) links.push({ name: "Videolink", f, col: "#ff8a3d" }); }
+
+  if (!links.length) { $("#results").innerHTML = `<div class="note warn">Velg minst én link.</div>`; $("#drawing").innerHTML = ""; $("#advice").innerHTML = ""; return; }
+
+  links.forEach(l => { l.r = fresnel(d, l.f); l.r60 = l.r * 0.6; });
+
+  $("#results").innerHTML = links.map(l => `
+    <div style="margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span class="sys-dot" style="background:${l.col}"></span><strong>${l.name}</strong>
+        <span class="muted small">${fmt(l.f, 1)} MHz</span></div>
+      <div class="result-big">
+        <div class="stat"><div class="k">Full sone</div><div class="v">${fmtFix(l.r, 1)}<small>m</small></div></div>
+        <div class="stat main"><div class="k">60 % (minimum fritt)</div><div class="v">${fmtFix(l.r60, 1)}<small>m</small></div></div>
+        <div class="stat"><div class="k">80 %</div><div class="v">${fmtFix(l.r * 0.8, 1)}<small>m</small></div></div>
+      </div>
+    </div>`).join("") +
+    `<div class="stat" style="margin-bottom:8px"><div class="k">Jordkrumning midt på</div><div class="v">${fmtFix(bulge, 1)}<small>m</small></div></div>`;
+
+  const worst = links.reduce((a, b) => a.r > b.r ? a : b);
+  const need = worst.r60 + bulge;
+  $("#advice").innerHTML = `Den linken som krever mest er <strong>${worst.name}</strong> (${fmt(worst.f, 0)} MHz, lavest frekvens).
+    Over flat mark bør sikteleinja ligge minst <strong>${fmtFix(need, 1)} m</strong> over bakken midt på strekningen
+    (${fmt(d / 2, 2)} km ut). Med antennen i 1,5 m høyde må dronen derfor fly høyt – eller så bør du stå på et høydedrag.`;
+
+  draw(links, d);
 }
-function draw(r, d) {
-  const W = 600, H = 170, x0 = 40, x1 = 560, cy = 85;
-  const ry = 55, ry60 = ry * 0.6;
-  $("#drawing").innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="12">
-    <ellipse cx="${(x0 + x1) / 2}" cy="${cy}" rx="${(x1 - x0) / 2}" ry="${ry}" fill="rgba(255,138,61,.12)" stroke="#ff8a3d" stroke-dasharray="4 4"/>
-    <ellipse cx="${(x0 + x1) / 2}" cy="${cy}" rx="${(x1 - x0) / 2}" ry="${ry60}" fill="rgba(255,138,61,.18)" stroke="#ffb37f"/>
-    <line x1="${x0}" y1="${cy}" x2="${x1}" y2="${cy}" stroke="#e6e9ee" stroke-width="1.5"/>
+
+function draw(links, d) {
+  const W = 620, H = 190, x0 = 50, x1 = 570, cy = 95;
+  const maxR = Math.max(...links.map(l => l.r));
+  const scale = 60 / maxR;
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="11">`;
+  links.forEach(l => {
+    const ry = l.r * scale, ry60 = l.r60 * scale;
+    s += `<ellipse cx="${(x0 + x1) / 2}" cy="${cy}" rx="${(x1 - x0) / 2}" ry="${ry}" fill="none" stroke="${l.col}" stroke-dasharray="4 4" opacity=".7"/>
+      <ellipse cx="${(x0 + x1) / 2}" cy="${cy}" rx="${(x1 - x0) / 2}" ry="${ry60}" fill="${l.col}" opacity=".10" stroke="${l.col}"/>
+      <line x1="310" y1="${cy}" x2="310" y2="${cy - ry}" stroke="${l.col}"/>
+      <text x="316" y="${cy - ry + 12}" fill="${l.col}">${l.name.replace("link", "")}: ${fmtFix(l.r, 1)} m</text>`;
+  });
+  s += `<line x1="${x0}" y1="${cy}" x2="${x1}" y2="${cy}" stroke="#e6e9ee" stroke-width="1.5"/>
     <circle cx="${x0}" cy="${cy}" r="6" fill="#e6e9ee"/><circle cx="${x1}" cy="${cy}" r="6" fill="#e6e9ee"/>
-    <text x="${x0}" y="${cy + 24}" fill="#9aa4b2" text-anchor="middle">Deg</text>
-    <text x="${x1}" y="${cy + 24}" fill="#9aa4b2" text-anchor="middle">Drone</text>
-    <line x1="300" y1="${cy}" x2="300" y2="${cy - ry}" stroke="#ff8a3d"/>
-    <text x="306" y="${cy - ry + 14}" fill="#ffb37f">${fmtFix(r, 1)} m</text>
-    <text x="306" y="${cy - ry60 + 14}" fill="#e6e9ee">60 %: ${fmtFix(r * 0.6, 1)} m</text>
-    <text x="300" y="${H - 6}" fill="#9aa4b2" text-anchor="middle">${fmt(d, 2)} km (høyden er overdrevet for å vises)</text>
-  </svg>`;
+    <text x="${x0}" y="${cy + 26}" fill="#9aa4b2" text-anchor="middle">Deg</text>
+    <text x="${x1}" y="${cy + 26}" fill="#9aa4b2" text-anchor="middle">Drone</text>
+    <text x="${(x0 + x1) / 2}" y="${H - 6}" fill="#9aa4b2" text-anchor="middle">${fmt(d, 2)} km (høyden er overdrevet)</text>`;
+  $("#drawing").innerHTML = s + `</svg>`;
 }
+
 $$(".chips[data-for]").forEach(box => box.addEventListener("click", e => {
   const c = e.target.closest(".chip"); if (!c) return;
   $("#" + box.dataset.for).value = c.dataset.v; calc();
 }));
-$$("input").forEach(i => i.addEventListener("input", calc));
+$$("#dist, #rcFreq, #vidFreq, #rcOn, #vidOn, #vidSys").forEach(i => i.addEventListener("input", calc));
+$$("#rcOn, #vidOn, #vidSys").forEach(i => i.addEventListener("change", calc));
 calc();
 </script>
 </body>

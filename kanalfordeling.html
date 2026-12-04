@@ -9,22 +9,22 @@
 <body>
 <main>
   <h1>Kanalfordeling for flere piloter</h1>
-  <p class="lead">Når flere flyr samtidig med analog video, må alle ha hver sin kanal – og kanalene bør ligge
-    så langt fra hverandre som mulig. Ligger de for tett, får du den andre pilotens bilde, striper eller snø i
-    brillene. Kalkulatoren finner det beste settet med kanaler for gruppen.</p>
+  <p class="lead">Når flere flyr samtidig, må alle ha hver sin kanal – og kanalene bør ligge så langt fra hverandre
+    som mulig. Ligger de for tett, får du den andre pilotens bilde, striper eller snø. Her kan hver pilot være
+    analog <em>eller</em> digital (DJI O3/O4, Walksnail, HDZero osv.), og kalkulatoren finner det beste settet for hele gruppa.</p>
 
   <div class="intro">
     <div>
       <h3>Hva får du ut?</h3>
-      <p>Én kanal per pilot, valgt slik at den <em>minste</em> avstanden mellom to kanaler blir størst mulig.
+      <p>Én kanal per pilot, valgt slik at den <em>minste</em> avstanden (kant til kant, med båndbredde) blir størst mulig.
         Den sjekker også intermodulasjon – «spøkelsessignaler» som oppstår når to sendere blander seg.</p>
     </div>
     <div>
       <h3>Når er den nyttig?</h3>
       <ul>
-        <li>Fellesflyging, trening eller løp med 2–8 piloter.</li>
-        <li>Noen har en VTX som er låst til én kanal – legg den inn som fast.</li>
-        <li>Noen mangler bånd (f.eks. ikke Raceband) – skru av båndet.</li>
+        <li>Fellesflyging med blandet analog og digital video.</li>
+        <li>Noen flyr DJI/Walksnail/HDZero – velg system per pilot.</li>
+        <li>Noen har en kanal de ikke kan bytte fra – lås den.</li>
       </ul>
     </div>
   </div>
@@ -36,25 +36,16 @@
         <label for="pilots">Antall piloter</label>
         <select id="pilots"></select>
       </div>
+      <div id="pilotRows"></div>
 
-      <h3>Bånd alle har tilgjengelig</h3>
+      <h3>Analoge bånd</h3>
       <div id="bandChecks" class="chips"></div>
-      <span class="hint muted small">Velg bare bånd som <em>alle</em> VTX-er og briller i gruppa støtter.
-        L og X er lavbånd – mange briller støtter dem ikke.</span>
-
-      <h3>Faste kanaler (valgfritt)</h3>
-      <p class="small muted" style="margin-top:0">Har noen en kanal de ikke kan eller vil bytte fra? Legg den inn her,
-        så planlegges resten rundt den.</p>
-      <div class="row">
-        <select id="lockBand"></select>
-        <select id="lockCh"></select>
-        <button class="ghost" id="lockAdd" style="flex:0 0 auto">Legg til</button>
-      </div>
-      <div class="chlist" id="locked" style="margin-top:10px"></div>
+      <span class="hint muted small">Gjelder de analoge pilotene. Velg bare bånd som <em>alle</em> analoge VTX-er og
+        briller i gruppa støtter. L og X er lavbånd – mange briller støtter dem ikke.</span>
 
       <h3>Innstillinger</h3>
       <label class="check"><input type="checkbox" id="imd" checked>
-        <span>Unngå intermodulasjon (IMD)<br><span class="small muted">Litt mindre avstand kan gi et renere sett totalt.</span></span></label>
+        <span>Unngå intermodulasjon (IMD)<br><span class="small muted">Mest relevant for analoge piloter.</span></span></label>
     </div>
 
     <div class="panel">
@@ -69,21 +60,22 @@
 
   <details class="how">
     <summary>Slik fungerer det</summary>
-    <p><strong>Avstand:</strong> Et analogt videosignal er ca. 20–25 MHz bredt. Som tommelfingerregel bør
-      kanalene ligge minst ca. 35–40 MHz fra hverandre for å unngå forstyrrelser når pilotene står nær hverandre.
-      Jo mer, jo bedre.</p>
+    <p><strong>Avstand (kant til kant):</strong> Hver kanal opptar et område rundt senterfrekvensen – ca. 25 MHz for
+      analog, 10–60 MHz for digitale systemer. Kalkulatoren regner avstanden mellom <em>kantene</em>, ikke bare sentrene,
+      så en bred digital kanal (f.eks. DJI 40/60 MHz) tar riktig plass. Positiv avstand = fritt mellomrom; negativ = overlapp.</p>
+    <p><strong>Analog vs digital:</strong> Analoge piloter velger fra de analoge båndene du har huket av. Digitale piloter
+      velger fra kanalene i det systemet og den modusen du setter. Digitale systemer er mer robuste mot svak forstyrrelse enn
+      analog, men to som overlapper vil fortsatt ødelegge for hverandre.</p>
     <p><strong>Intermodulasjon (IMD):</strong> To sendere på f1 og f2 lager svake ekstra signaler på
-      <span class="mono">2·f1 − f2</span> og <span class="mono">2·f2 − f1</span>. Havner et slikt signal innenfor
-      ±10 MHz av en tredje pilots kanal, kan den piloten få støy. Kalkulatoren teller slike treff.</p>
-    <p><strong>Søket:</strong> Først velges kanaler én og én – alltid den som ligger lengst fra de som allerede
-      er valgt. Deretter prøver kalkulatoren systematisk å bytte ut hver kanal med alle andre for å se om settet
-      blir bedre, og den starter fra mange ulike utgangspunkt. Det gir bedre resultat enn originalverktøyet,
-      som bare velger én og én.</p>
-    <p>Kanaler som deler samme frekvens (f.eks. F8 og R7 på 5880 MHz) regnes som én.</p>
+      <span class="mono">2·f1 − f2</span> og <span class="mono">2·f2 − f1</span>. Havner et slikt innenfor ±10 MHz av en
+      tredje pilots kanal, kan den få støy. Analoge mottakere rammes mest.</p>
+    <p><strong>Søket:</strong> Kanaler velges først én og én (alltid den som ligger lengst fra de som er valgt), så
+      forbedres settet ved å bytte ut hver kanal systematisk, fra mange utgangspunkt.</p>
   </details>
 </main>
 
 <script src="assets/data.js"></script>
+<script src="assets/digital.js"></script>
 <script src="assets/common.js"></script>
 <script>
 const ANALOG = ["R", "F", "A", "B", "E", "L", "L2", "X"];
@@ -91,16 +83,67 @@ const DEFAULT_ON = ["R", "F", "A", "B", "E"];
 const IMD_WIN = 10, IMD_PENALTY = 12;
 
 let bandsOn = new Set(load("ch_bands", DEFAULT_ON));
-let locked = load("ch_locked", []);           // liste med id-er, f.eks. "R-1"
+// pilots: [{type:"analog"|"sys:mode", fixed:channelId|""}]
+let pilots = load("ch_pilots2", null);
 const pilotsSel = $("#pilots");
 for (let i = 2; i <= 8; i++) pilotsSel.insertAdjacentHTML("beforeend", `<option value="${i}">${i} piloter</option>`);
-pilotsSel.value = load("ch_pilots", 4);
 
-const ALL = allChannels(ANALOG);
-const byId = Object.fromEntries(ALL.map(c => [c.id, c]));
-locked = locked.filter(id => byId[id]);
+const bwOf = c => c.bw || (BANDS[c.band] ? BANDS[c.band].bw : 25) || 25;
+const colOf = c => c.color || (BANDS[c.band] ? BANDS[c.band].color : "#9aa4b2");
 
-/* ---------- UI: bånd og faste kanaler ---------- */
+function analogPool() {
+  const seen = new Set();
+  return allChannels(ANALOG).filter(c => bandsOn.has(c.band)).filter(c => !seen.has(c.f) && seen.add(c.f));
+}
+function poolFor(type) {
+  return type === "analog" ? analogPool() : digitalChannelsFor(type);
+}
+
+if (!Array.isArray(pilots) || !pilots.length) pilots = [{ type: "analog", fixed: "" }, { type: "analog", fixed: "" },
+  { type: "analog", fixed: "" }, { type: "analog", fixed: "" }];
+pilotsSel.value = Math.min(8, Math.max(2, pilots.length));
+
+function syncCount() {
+  const n = +pilotsSel.value;
+  while (pilots.length < n) pilots.push({ type: "analog", fixed: "" });
+  while (pilots.length > n) pilots.pop();
+}
+
+/* ---------- UI ---------- */
+function typeOptions(sel) {
+  let h = `<option value="analog"${sel === "analog" ? " selected" : ""}>Analog</option>`;
+  for (const [sk, sys] of Object.entries(DIGITAL)) {
+    h += `<optgroup label="${sys.name}">`;
+    for (const [mk, m] of Object.entries(sys.modes)) {
+      const v = sk + ":" + mk;
+      h += `<option value="${v}"${sel === v ? " selected" : ""}>${m.label}</option>`;
+    }
+    h += `</optgroup>`;
+  }
+  return h;
+}
+function chanOptions(p) {
+  const pool = poolFor(p.type);
+  return `<option value="">Auto</option>` +
+    pool.map(c => `<option value="${c.id}"${p.fixed === c.id ? " selected" : ""}>${c.label} – ${fmt(c.f, 1)} MHz</option>`).join("");
+}
+function renderPilots() {
+  $("#pilotRows").innerHTML = pilots.map((p, i) => `
+    <div class="prow" data-i="${i}">
+      <span class="pnum">${i + 1}</span>
+      <select class="ptype">${typeOptions(p.type)}</select>
+      <select class="pchan">${chanOptions(p)}</select>
+    </div>`).join("");
+}
+$("#pilotRows").addEventListener("change", e => {
+  const row = e.target.closest(".prow"); if (!row) return;
+  const i = +row.dataset.i;
+  if (e.target.classList.contains("ptype")) { pilots[i].type = e.target.value; pilots[i].fixed = ""; renderPilots(); }
+  else if (e.target.classList.contains("pchan")) pilots[i].fixed = e.target.value;
+  save(); run();
+});
+pilotsSel.addEventListener("change", () => { syncCount(); renderPilots(); save(); run(); });
+
 function renderBandChecks() {
   $("#bandChecks").innerHTML = ANALOG.map(b =>
     `<span class="chip ${bandsOn.has(b) ? "on" : ""}" data-b="${b}" title="${BANDS[b].name}">
@@ -111,39 +154,15 @@ $("#bandChecks").addEventListener("click", e => {
   const b = c.dataset.b;
   bandsOn.has(b) ? bandsOn.delete(b) : bandsOn.add(b);
   if (!bandsOn.size) bandsOn.add(b);
-  store("ch_bands", [...bandsOn]); renderBandChecks(); run();
+  store("ch_bands", [...bandsOn]); renderBandChecks(); renderPilots(); run();
 });
+function save() { store("ch_pilots2", pilots); }
 
-$("#lockBand").innerHTML = ANALOG.map(b => `<option value="${b}">${BANDS[b].name}</option>`).join("");
-function fillLockCh() {
-  const b = $("#lockBand").value;
-  $("#lockCh").innerHTML = BANDS[b].f.map((f, i) => `<option value="${b}-${i + 1}">${BANDS[b].short}${i + 1} – ${f} MHz</option>`).join("");
-}
-$("#lockBand").addEventListener("change", fillLockCh);
-$("#lockAdd").addEventListener("click", () => {
-  const id = $("#lockCh").value;
-  if (locked.includes(id)) return;
-  if (locked.length >= +pilotsSel.value) { pilotsSel.value = Math.min(8, locked.length + 1); }
-  if (locked.length >= 8) return;
-  locked.push(id); store("ch_locked", locked); renderLocked(); run();
-});
-function renderLocked() {
-  $("#locked").innerHTML = locked.length
-    ? locked.map(id => { const c = byId[id];
-        return `<span class="ch user"><span class="band-dot" style="background:${BANDS[c.band].color}"></span><b>${c.label}</b>
-          <span class="f">${c.f} MHz</span><button data-id="${id}" title="Fjern">×</button></span>`; }).join("")
-    : `<span class="small muted">Ingen faste kanaler.</span>`;
-}
-$("#locked").addEventListener("click", e => {
-  const b = e.target.closest("button[data-id]"); if (!b) return;
-  locked = locked.filter(x => x !== b.dataset.id); store("ch_locked", locked); renderLocked(); run();
-});
-
-/* ---------- Beregning ---------- */
+/* ---------- Beregning (kant-til-kant) ---------- */
+const edgeGap = (a, b) => Math.abs(a.f - b.f) - (bwOf(a) + bwOf(b)) / 2;
 function minGap(set) {
-  const fs = set.map(c => c.f).sort((a, b) => a - b);
   let m = Infinity;
-  for (let i = 1; i < fs.length; i++) m = Math.min(m, fs[i] - fs[i - 1]);
+  for (let i = 0; i < set.length; i++) for (let j = i + 1; j < set.length; j++) m = Math.min(m, edgeGap(set[i], set[j]));
   return m;
 }
 function imdHits(set) {
@@ -160,82 +179,93 @@ function imdHits(set) {
 }
 function score(set, useImd) {
   const g = minGap(set);
-  const sumNear = set.reduce((s, c) => s + Math.min(...set.filter(o => o !== c).map(o => Math.abs(o.f - c.f))), 0);
+  const sumNear = set.reduce((s, c) => s + Math.min(...set.filter(o => o !== c).map(o => edgeGap(c, o))), 0);
   return g - (useImd ? IMD_PENALTY * imdHits(set).length : 0) + sumNear * 0.001;
 }
 
-function plan(n, pool, fixed, useImd) {
-  const sameF = (set, c) => set.some(s => s.f === c.f);
-  const greedy = (start) => {
-    const set = [...start];
-    while (set.length < n) {
-      let best = null, bestD = -1;
-      for (const c of pool) {
-        if (sameF(set, c)) continue;
-        const d = Math.min(...set.map(s => Math.abs(s.f - c.f)));
+/** pilotPools: array per pilot of candidate channels. fixedIdx: set of pilot indices that are locked. */
+function plan(pilotPools, fixedChannels, useImd) {
+  const n = pilotPools.length;
+  const sameF = (set, c) => set.some(s => s && s.f === c.f);
+  // order: fixed first, then pilots with smallest pool (most constrained) first
+  const order = [...Array(n).keys()].sort((a, b) => {
+    const fa = fixedChannels[a] ? 0 : 1, fb = fixedChannels[b] ? 0 : 1;
+    if (fa !== fb) return fa - fb;
+    return pilotPools[a].length - pilotPools[b].length;
+  });
+  function greedy() {
+    const assign = new Array(n).fill(null);
+    for (const idx of order) {
+      if (fixedChannels[idx]) { assign[idx] = fixedChannels[idx]; continue; }
+      const placed = assign.filter(Boolean);
+      let best = null, bestD = -Infinity;
+      for (const c of pilotPools[idx]) {
+        if (sameF(placed, c)) continue;
+        const d = placed.length ? Math.min(...placed.map(s => edgeGap(c, s))) : 1e9;
         if (d > bestD) { bestD = d; best = c; }
       }
-      if (!best) break;
-      set.push(best);
+      if (!best && pilotPools[idx].length) best = pilotPools[idx][0];
+      assign[idx] = best;
     }
-    return set;
-  };
-  const improve = (set) => {
-    let cur = set, curS = score(cur, useImd), better = true;
-    while (better) {
+    return assign;
+  }
+  function improve(assign) {
+    let cur = assign.slice(), curS = score(cur.filter(Boolean), useImd), better = true, guard = 0;
+    while (better && guard++ < 40) {
       better = false;
-      for (let i = fixed.length; i < cur.length; i++) {
-        for (const c of pool) {
-          const rest = cur.filter((_, k) => k !== i);
-          if (sameF(rest, c)) continue;
-          const cand = [...rest.slice(0, i), c, ...rest.slice(i)];
-          const s = score(cand, useImd);
+      for (let i = 0; i < n; i++) {
+        if (fixedChannels[i]) continue;
+        for (const c of pilotPools[i]) {
+          const others = cur.filter((_, k) => k !== i).filter(Boolean);
+          if (sameF(others, c)) continue;
+          const cand = cur.slice(); cand[i] = c;
+          const s = score(cand.filter(Boolean), useImd);
           if (s > curS + 1e-9) { cur = cand; curS = s; better = true; }
         }
       }
     }
     return cur;
-  };
-  const starts = fixed.length ? [fixed] : pool.map(c => [c]);
-  let best = null, bestS = -Infinity;
-  for (const st of starts) {
-    const s0 = greedy(st);
-    if (s0.length < 2) { if (!best) best = s0; continue; }
-    const s1 = improve(s0), sc = score(s1, useImd);
-    if (sc > bestS) { bestS = sc; best = s1; }
   }
-  return best || [];
+  return improve(greedy());
 }
 
 let lastSet = [];
 function run() {
-  const n = Math.max(+pilotsSel.value, locked.length);
-  store("ch_pilots", +pilotsSel.value);
-  const fixed = locked.map(id => byId[id]);
-  const seen = new Set();
-  const pool = ALL.filter(c => bandsOn.has(c.band)).filter(c => !seen.has(c.f) && seen.add(c.f));
   const useImd = $("#imd").checked;
-  const set = plan(n, pool, fixed, useImd).slice().sort((a, b) => a.f - b.f);
-  lastSet = set;
+  const byIdAll = {};
+  const pilotPools = pilots.map(p => { const pool = poolFor(p.type); pool.forEach(c => byIdAll[c.id] = c); return pool; });
+  const fixedChannels = pilots.map(p => p.fixed && byIdAll[p.fixed] ? byIdAll[p.fixed] : null);
 
-  if (set.length < n) {
-    $("#out").innerHTML = `<div class="note bad">Det finnes ikke nok ulike kanaler i de valgte båndene for ${n} piloter.</div>`;
-  } else {
-    $("#out").innerHTML = `<table class="t"><tr><th>Pilot</th><th>Kanal</th><th>Nærmeste nabo</th></tr>` +
-      set.map((c, i) => {
-        const near = Math.min(...set.filter(o => o !== c).map(o => Math.abs(o.f - c.f)));
-        const fx = locked.includes(c.id) ? ` <span class="tag">fast</span>` : "";
-        return `<tr><td>${i + 1}</td><td>${chBadge(c, locked.includes(c.id) ? "user" : "")}${fx}</td><td class="num" style="color:${near < 35 ? "var(--warn)" : "inherit"}">${fmt(near)} MHz</td></tr>`;
-      }).join("") + `</table>`;
+  const empty = pilotPools.findIndex(pl => !pl.length);
+  if (empty >= 0) {
+    $("#out").innerHTML = `<div class="note bad">Pilot ${empty + 1}: ingen kanaler tilgjengelig. Velg analoge bånd eller en annen modus.</div>`;
+    $("#drawing").innerHTML = ""; $("#summary").innerHTML = ""; return;
   }
+  const assign = plan(pilotPools, fixedChannels, useImd);
+  const set = assign.filter(Boolean);
+  lastSet = assign;
+
+  $("#out").innerHTML = `<table class="t"><tr><th>Pilot</th><th>System</th><th>Kanal</th><th>Nærmeste nabo</th></tr>` +
+    assign.map((c, i) => {
+      if (!c) return `<tr><td>${i + 1}</td><td colspan="3" class="muted">ingen ledig kanal</td></tr>`;
+      const near = Math.min(...set.filter(o => o !== c).map(o => edgeGap(c, o)));
+      const sysName = c.digital ? DIGITAL[c.band.split(":")[1]].name : "Analog";
+      const fx = pilots[i].fixed ? ` <span class="tag">låst</span>` : "";
+      const col = near < 5 ? "var(--bad)" : near < 20 ? "var(--warn)" : "var(--good)";
+      return `<tr><td>${i + 1}</td><td class="small">${sysName}</td><td>${chBadge(c, c.digital ? "dig" : "")}${fx}</td>
+        <td class="num" style="color:${col}">${set.length > 1 ? fmt(near) + " MHz" : "–"}</td></tr>`;
+    }).join("") + `</table>`;
 
   const g = set.length > 1 ? minGap(set) : NaN;
   const hits = set.length > 2 ? imdHits(set) : [];
-  const gClass = g >= 60 ? "good" : g >= 35 ? "" : "warn";
-  const gText = g >= 60 ? "Svært god avstand." : g >= 35 ? "Grei avstand – hold litt avstand til hverandre på bakken."
-    : "Tett – forvent noe forstyrrelse når pilotene står nær hverandre. Vurder færre piloter eller flere bånd.";
+  const gClass = g >= 40 ? "good" : g >= 10 ? "" : "warn";
+  const gText = g >= 40 ? "Svært god avstand mellom kanalene."
+    : g >= 10 ? "Grei avstand – hold litt fysisk avstand mellom pilotene på bakken."
+    : g >= 0 ? "Tett – kantene så vidt klarer hverandre. Forvent forstyrrelse når pilotene står nær hverandre."
+    : "Overlapp – minst to kanaler ligger oppå hverandre. Bytt system/modus eller bruk færre piloter.";
   const victims = [...new Set(hits.map(h => h.victim.label))];
-  $("#summary").innerHTML = (Number.isFinite(g) ? `<div class="note ${gClass}">Minste avstand: <strong>${fmt(g)} MHz</strong>. ${gText}</div>` : "") +
+  $("#summary").innerHTML =
+    (Number.isFinite(g) ? `<div class="note ${gClass}">Minste avstand (kant til kant): <strong>${fmt(g)} MHz</strong>. ${gText}</div>` : "") +
     (set.length > 2 ? (hits.length
       ? `<div class="note warn">Intermodulasjon: ${hits.length} treff – kan gi støy på <strong>${victims.join(", ")}</strong>.
          <span class="small muted">F.eks. ${hits[0].a.label} og ${hits[0].b.label} → ${fmt(hits[0].p)} MHz, nær ${hits[0].victim.label}.</span></div>`
@@ -246,36 +276,38 @@ function run() {
 
 function drawAxis(set, hits) {
   if (!set.length) { $("#drawing").innerHTML = ""; return; }
-  const fs = set.map(c => c.f);
-  const a = Math.min(...fs) - 30, b = Math.max(...fs) + 30;
-  const X = f => 20 + (f - a) / (b - a) * 600;
-  let s = `<svg viewBox="0 0 640 110" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="11">
-    <line x1="20" y1="60" x2="620" y2="60" stroke="#2a313c"/>`;
-  for (const h of hits) s += `<line x1="${X(h.p)}" y1="40" x2="${X(h.p)}" y2="80" stroke="#f5c451" stroke-dasharray="2 2"/>`;
-  set.forEach((c, i) => {
-    const x = X(c.f);
-    s += `<rect x="${x - 12.5 * 600 / (b - a)}" y="44" width="${25 * 600 / (b - a)}" height="32" fill="${BANDS[c.band].color}" opacity=".22"/>
-      <line x1="${x}" y1="40" x2="${x}" y2="80" stroke="${BANDS[c.band].color}" stroke-width="2.5"/>
-      <text x="${x}" y="32" fill="#e6e9ee" text-anchor="middle" font-weight="600">${c.label}</text>
-      <text x="${x}" y="94" fill="#9aa4b2" text-anchor="middle">${c.f}</text>`;
+  const lo = Math.min(...set.map(c => c.f - bwOf(c) / 2)) - 20;
+  const hi = Math.max(...set.map(c => c.f + bwOf(c) / 2)) + 20;
+  const X = f => 20 + (f - lo) / (hi - lo) * 600;
+  let s = `<svg viewBox="0 0 640 120" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="11">
+    <line x1="20" y1="66" x2="620" y2="66" stroke="#2a313c"/>`;
+  for (const h of hits) if (h.p >= lo && h.p <= hi) s += `<line x1="${X(h.p)}" y1="46" x2="${X(h.p)}" y2="86" stroke="#f5c451" stroke-dasharray="2 2"/>`;
+  const sorted = set.slice().sort((a, b) => a.f - b.f);
+  sorted.forEach((c, i) => {
+    const x = X(c.f), w = Math.max(3, (X(c.f + bwOf(c) / 2) - X(c.f - bwOf(c) / 2)));
+    const col = colOf(c);
+    s += `<rect x="${x - w / 2}" y="50" width="${w}" height="32" rx="2" fill="${col}" opacity="${c.digital ? .32 : .22}" stroke="${col}" stroke-dasharray="${c.digital ? "3 2" : "0"}"/>
+      <line x1="${x}" y1="46" x2="${x}" y2="86" stroke="${col}" stroke-width="2"/>
+      <text x="${x}" y="38" fill="#e6e9ee" text-anchor="middle" font-weight="600">${c.label}</text>
+      <text x="${x}" y="100" fill="#9aa4b2" text-anchor="middle">${fmt(c.f, 1)}</text>`;
     if (i > 0) {
-      const xm = (X(set[i - 1].f) + x) / 2;
-      s += `<text x="${xm}" y="108" fill="#ffb37f" text-anchor="middle">↔ ${fmt(c.f - set[i - 1].f)}</text>`;
+      const gap = edgeGap(sorted[i - 1], c);
+      const xm = (X(sorted[i - 1].f) + x) / 2;
+      s += `<text x="${xm}" y="116" fill="${gap < 0 ? "#ff5d5d" : "#ffb37f"}" text-anchor="middle">↔ ${fmt(gap)}</text>`;
     }
   });
   $("#drawing").innerHTML = s + `</svg>`;
 }
 
 $("#copy").addEventListener("click", async () => {
-  const txt = lastSet.map((c, i) => `Pilot ${i + 1}: ${c.label} (${c.f} MHz)`).join("\n");
+  const txt = lastSet.map((c, i) => c ? `Pilot ${i + 1} (${c.digital ? DIGITAL[c.band.split(":")[1]].name : "Analog"}): ${c.label} (${c.f} MHz)` : `Pilot ${i + 1}: ingen`).join("\n");
   try { await navigator.clipboard.writeText(txt); $("#copied").textContent = " Kopiert!"; }
   catch (e) { $("#copied").textContent = " Kunne ikke kopiere automatisk."; }
   setTimeout(() => $("#copied").textContent = "", 2000);
 });
-pilotsSel.addEventListener("change", run);
 $("#imd").addEventListener("change", run);
 
-renderBandChecks(); fillLockCh(); renderLocked(); run();
+renderBandChecks(); syncCount(); renderPilots(); run();
 </script>
 </body>
 </html>

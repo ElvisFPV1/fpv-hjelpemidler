@@ -80,6 +80,7 @@
 
   <div class="panel hidden" id="resultPanel" style="margin-top:16px">
     <div class="big-title" id="rTitle"></div>
+    <div id="rFlag"></div>
     <div id="rNotes"></div>
     <div class="calc">
       <div>
@@ -87,8 +88,9 @@
         <dl class="kv" id="rInfo"></dl>
         <h3>Binding</h3>
         <dl class="kv" id="rBind"></dl>
-        <div class="row" style="margin-top:10px">
-          <input type="text" id="phrase" placeholder="Skriv bindingsfrasen din for å sjekke">
+        <div id="guessResult" class="small" style="margin:8px 0"></div>
+        <div class="row">
+          <input type="text" id="phrase" placeholder="Skriv en frase for å sjekke mot UID">
         </div>
         <div id="phraseResult" class="small" style="margin-top:6px"></div>
       </div>
@@ -108,13 +110,46 @@
 </main>
 
 <script src="assets/data.js"></script>
+<script src="assets/digital.js"></script>
 <script src="assets/common.js"></script>
 <script src="assets/elrs-parser.js"></script>
 <script>
 let current = null, readBin = null;
 const esc = s => String(s ?? "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-const row = (k, v) => v === undefined || v === null || v === "" ? "" : `<dt>${k}</dt><dd>${esc(v)}</dd>`;
 const hex = a => a.map(x => x.toString(16).padStart(2, "0")).join(" ").toUpperCase();
+
+// Kort forklaring på hver informasjonslinje
+const EXPL = {
+  "Type": "Om firmwaren er for en sender (TX, på radioen) eller en mottaker (RX, på dronen).",
+  "Prosessor": "Mikrokontrolleren (ESP-brikken) firmwaren er bygd for. Må stemme med maskinvaren.",
+  "Radio": "Radiobrikken som sender/mottar: SX127x = 900 MHz, SX128x = 2,4 GHz, LR1121 = begge (dual-band).",
+  "Target": "Navnet på maskinvaren firmwaren er bygd for, f.eks. BETAFPV_2400_RX. Velges når du flasher.",
+  "Tidligere target": "Et target firmwaren tidligere er bygd fra – vanlig ved «unified»-firmware.",
+  "Versjon": "ExpressLRS-versjonen. TX og RX bør ha samme hovedversjon for å binde.",
+  "Commit": "Nøyaktig kodeversjon (git-commit) firmwaren ble bygd fra.",
+  "Lua-navn": "Navnet som vises i ELRS-menyen (Lua) på radioen.",
+  "Filstørrelse": "Størrelsen på firmware-filen.",
+  "UID (hex)": "Bindings-ID-en, utledet fra bindingsfrasen. TX og RX med samme UID binder automatisk.",
+  "UID (tall)": "Samme UID som desimaltall – slik det ofte skrives i ELRS-verktøy.",
+  "Regulatorisk område": "Frekvensbåndet/regionen firmwaren er låst til (f.eks. EU 868 MHz).",
+  "Wi-Fi-nettverk (hjemme)": "Et hjemmenettverk firmwaren prøver å koble seg til for oppdatering over Wi-Fi.",
+  "Wi-Fi-passord": "Passordet til det nettverket, lagret i klartekst i firmwaren.",
+  "Wi-Fi starter etter (s)": "Hvor lenge enheten venter uten kontakt før den slår på Wi-Fi.",
+  "Mottaker-baud": "Hastigheten på seriekoblingen mellom mottaker og flygekontroller.",
+  "Telemetri-intervall (ms)": "Hvor ofte mottakeren sender telemetri tilbake til radioen.",
+  "Vifte min. tid (s)": "Minste tid viften (på en sender med vifte) kjører etter den slår seg på.",
+  "Lås til første modell": "Om senderen låser seg til den første modellen den binder til.",
+  "AirPort-modus": "Bruker linken som en ren serie-databro i stedet for RC-styring.",
+  "AirPort-baud": "Hastighet for AirPort-databro-modus.",
+  "Flash-ID": "Et tilfeldig tall satt ved flashing, for å kjenne igjen byggingen. Ikke sikkerhetsrelevant.",
+  "Hotspot-navn": "Navnet (SSID) på Wi-Fi-nettverket enheten selv lager når den ikke finner et kjent nett.",
+  "Hotspot-passord": "Passordet til enhetens eget Wi-Fi-nettverk (standard for ELRS: «expresslrs»).",
+};
+function row(k, v, expl) {
+  if (v === undefined || v === null || v === "") return "";
+  const e = (expl ?? EXPL[k]) ? `<div class="small muted" style="margin-top:2px;font-family:var(--font)">${esc(expl ?? EXPL[k])}</div>` : "";
+  return `<dt>${esc(k)}</dt><dd>${esc(v)}${e}</dd>`;
+}
 
 async function show(bytes, fileName) {
   $("#resultPanel").classList.remove("hidden");
@@ -122,6 +157,14 @@ async function show(bytes, fileName) {
     const r = await ELRS.parse(bytes);
     current = r;
     $("#rTitle").textContent = r.product || r.target || fileName || "ELRS-firmware";
+    // Flagg: ekte ELRS eller modifisert?
+    const a = r.auth || { level: "yellow", label: "Usikkert", reasons: [] };
+    const flagCls = a.level === "green" ? "good" : a.level === "red" ? "bad" : "warn";
+    const flagIcon = a.level === "green" ? "🟢" : a.level === "red" ? "🔴" : "🟡";
+    $("#rFlag").innerHTML = `<div class="note ${flagCls}" style="font-size:15.5px">
+      <strong>${flagIcon} ${esc(a.label)}</strong>
+      ${a.reasons.length ? `<div class="small" style="margin-top:4px">${a.reasons.map(esc).join(" ")}</div>` : ""}
+      <div class="small muted" style="margin-top:4px">Dette er en automatisk vurdering basert på kjennetegn i filen – ikke en garanti.</div></div>`;
     const notes = [...r.notes];
     if (!r.configFound) notes.push("Fant ingen innstillingsblokk etter firmwaren. Dette er trolig en ren firmware fra ELRS (uten innstillinger), eller en eldre versjon.");
     $("#rNotes").innerHTML = notes.map(n => `<div class="note">${esc(n)}</div>`).join("");
@@ -132,8 +175,17 @@ async function show(bytes, fileName) {
     const uid = Array.isArray(d.uid) ? d.uid : null;
     $("#rBind").innerHTML = uid
       ? row("UID (hex)", hex(uid)) + row("UID (tall)", uid.join(",")) + row("Regulatorisk område", r.domainName)
-      : `<dt>UID</dt><dd>Ingen bindingsfrase er bakt inn</dd>` + row("Regulatorisk område", r.domainName);
+      : `<dt>UID</dt><dd>Ingen bindingsfrase er bakt inn<div class="small muted" style="font-family:var(--font)">Mottakeren må bindes manuelt (bind-knapp).</div></dd>` + row("Regulatorisk område", r.domainName);
     $("#phrase").disabled = !uid;
+    // Prøv å «dekode» frasen fra en ordliste med vanlige fraser
+    if (uid) {
+      const g = ELRS.guessPhrase(uid);
+      $("#guessResult").innerHTML = g
+        ? `<div class="note good" style="margin:0"><strong>Bindingsfrase funnet:</strong> «${esc(g)}»
+           <div class="small muted" style="margin-top:3px">Fant en vanlig frase som gir nøyaktig denne UID-en.</div></div>`
+        : `<div class="small muted">UID-en kan ikke «dekodes» direkte – den er en enveis-hash (MD5) av frasen, så det finnes ingen
+           vei tilbake. Ingen av de vanlige frasene i ordlista traff. Skriv din egen frase under for å sjekke om den stemmer.</div>`;
+    } else $("#guessResult").innerHTML = "";
     checkPhrase();
     const skip = new Set(["uid", "domain"]);
     const labels = { "wifi-ssid": "Wi-Fi-nettverk (hjemme)", "wifi-password": "Wi-Fi-passord", "wifi-on-interval": "Wi-Fi starter etter (s)",

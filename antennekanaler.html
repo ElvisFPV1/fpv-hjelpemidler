@@ -54,12 +54,15 @@
         <select id="count"></select>
         <span class="hint">Typisk: én kanal per drone/pilot som skal bruke antennen.</span>
       </div>
-      <h3>Ta med</h3>
+      <h3>Ta med – analoge bånd</h3>
       <label class="check"><input type="checkbox" data-g="5.8" checked> Analog 5,8 GHz (A, B, E, F, R)</label>
       <label class="check"><input type="checkbox" data-g="low" checked> Analog lavbånd (L, L v2, X)</label>
       <label class="check"><input type="checkbox" data-g="3.3" checked> 3,3 GHz</label>
       <label class="check"><input type="checkbox" data-g="1.3" checked> 1,3 GHz</label>
-      <label class="check"><input type="checkbox" data-g="dig"> Digital (DJI O3, Walksnail)</label>
+      <h3>Ta med – digitale systemer</h3>
+      <div id="digSystems" class="chips"></div>
+      <span class="hint muted small">Tar med alle kjente kanaler for systemet (alle moduser). Nyttig når antennen din
+        skal dekke et digitalt system.</span>
     </div>
 
     <div class="panel">
@@ -81,17 +84,41 @@
 </main>
 
 <script src="assets/data.js"></script>
+<script src="assets/digital.js"></script>
 <script src="assets/common.js"></script>
 <script>
 const sel = $("#count");
 for (let i = 1; i <= 8; i++) sel.insertAdjacentHTML("beforeend", `<option value="${i}">${i}</option>`);
 sel.value = load("ant_count", 4);
 
+const colOf = c => c.color || (BANDS[c.band] ? BANDS[c.band].color : "#9aa4b2");
+
+// Digitale systemer: ett merke per system (union av alle moduser)
+let digOn = new Set(load("ant_dig", []));
+function renderDigSystems() {
+  $("#digSystems").innerHTML = Object.entries(DIGITAL).map(([sk, sys]) =>
+    `<span class="chip ${digOn.has(sk) ? "on" : ""}" data-sys="${sk}">
+      <span class="sys-dot" style="background:${sys.color};margin-right:5px"></span>${sys.name}</span>`).join("");
+}
+$("#digSystems").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  const sk = c.dataset.sys;
+  digOn.has(sk) ? digOn.delete(sk) : digOn.add(sk);
+  store("ant_dig", [...digOn]); renderDigSystems(); pick();
+});
+function digitalPool() {
+  const out = [], seen = new Set();
+  for (const sk of digOn) for (const mk of Object.keys(DIGITAL[sk].modes))
+    for (const c of digitalChannels(sk, mk)) { const key = sk + ":" + c.f; if (!seen.has(key)) { seen.add(key); out.push(c); } }
+  return out;
+}
+
 function pick() {
   const s = num($("#start")), eRaw = num($("#end")), n = +sel.value;
   store("ant_count", n);
   const groups = new Set($$("input[data-g]").filter(i => i.checked).map(i => i.dataset.g));
-  const pool = allChannels(Object.keys(BANDS).filter(b => groups.has(BANDS[b].group)));
+  const pool = allChannels(Object.keys(BANDS).filter(b => BANDS[b].type === "analog" && groups.has(BANDS[b].group)))
+    .concat(digitalPool());
   if (!(s > 0)) { $("#result").innerHTML = `<p class="muted">Skriv inn en frekvens.</p>`; return; }
 
   let chosen = [];
@@ -119,7 +146,7 @@ function pick() {
   }
   const short = chosen.length < n
     ? `<div class="note warn">Fant bare ${chosen.length} ulike kanaler i området (du ba om ${n}).</div>` : "";
-  $("#result").innerHTML = short + `<div class="chlist">${chosen.map(c => chBadge(c)).join("")}</div>`;
+  $("#result").innerHTML = short + `<div class="chlist">${chosen.map(c => chBadge(c, c.digital ? "dig" : "")).join("")}</div>`;
 
   const gaps = chosen.slice(1).map((c, i) => c.f - chosen[i].f);
   $("#spacing").innerHTML = gaps.length
@@ -135,7 +162,7 @@ function pick() {
   if (hasRange) svg += `<rect x="${X(s)}" y="22" width="${X(eRaw) - X(s)}" height="36" rx="6" fill="rgba(255,138,61,.12)" stroke="#ff8a3d" stroke-dasharray="4 3"/>
     <text x="${X(s)}" y="74" fill="#9aa4b2" text-anchor="middle">${fmt(s)}</text><text x="${X(eRaw)}" y="74" fill="#9aa4b2" text-anchor="middle">${fmt(eRaw)}</text>`;
   chosen.forEach((c, i) => {
-    svg += `<line x1="${X(c.f)}" y1="18" x2="${X(c.f)}" y2="62" stroke="${BANDS[c.band].color}" stroke-width="3"/>
+    svg += `<line x1="${X(c.f)}" y1="18" x2="${X(c.f)}" y2="62" stroke="${colOf(c)}" stroke-width="3" stroke-dasharray="${c.digital ? "3 2" : "0"}"/>
       <text x="${X(c.f)}" y="${i % 2 ? 88 : 13}" fill="#e6e9ee" text-anchor="middle">${c.label}</text>`;
   });
   $("#drawing").innerHTML = svg + `</svg>`;
@@ -144,8 +171,8 @@ $("#presets").addEventListener("click", e => {
   const c = e.target.closest(".chip"); if (!c) return;
   $("#start").value = c.dataset.s; $("#end").value = c.dataset.e; pick();
 });
-$$("input, select").forEach(i => i.addEventListener("input", pick));
-pick();
+$$("#start, #end, #count, input[data-g]").forEach(i => i.addEventListener("input", pick));
+renderDigSystems(); pick();
 </script>
 </body>
 </html>

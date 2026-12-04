@@ -137,9 +137,80 @@
       </div>
     </div>
   </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Digital OSD – logo og tekst</h2>
+    <p class="muted" style="margin-top:-4px">Digitale systemer (DJI, Walksnail, HDZero) viser mye høyere oppløsning enn
+      analog. Her lager du et bilde med <strong>logo + tekst</strong> i full farge som du kan bruke som oppstartsbilde eller
+      overlegg. Lag det i riktig størrelse for systemet ditt, legg til callsign/tekst, og last ned som PNG.</p>
+
+    <div class="note" id="digInfo"></div>
+
+    <div class="calc">
+      <div>
+        <div class="field">
+          <label for="dSystem">System / størrelse</label>
+          <select id="dSystem">
+            <option value="1280x720">DJI / Walksnail – 1280×720 (full HD-ramme)</option>
+            <option value="1920x1080">DJI O4 / Avatar Pro – 1920×1080</option>
+            <option value="256x64">HDZero / Betaflight HD – logo-stripe 256×64</option>
+            <option value="custom">Egendefinert</option>
+          </select>
+        </div>
+        <div class="row" id="dCustom" style="display:none">
+          <div class="field"><label>Bredde</label><input id="dW" type="number" value="1280"></div>
+          <div class="field"><label>Høyde</label><input id="dH" type="number" value="720"></div>
+        </div>
+        <div class="field">
+          <label>Bakgrunn</label>
+          <select id="dBg"><option value="transparent">Gjennomsiktig (anbefalt for overlegg)</option>
+            <option value="#000000">Svart</option><option value="#0e1116">Mørk</option></select>
+        </div>
+
+        <h3>Logo / bilde</h3>
+        <div class="drop" id="dDrop"><strong>Slipp et bilde her</strong> (PNG med gjennomsiktighet er best)<br>
+          <label class="btn filebtn">Velg bilde<input type="file" id="dImg" accept="image/*" hidden></label></div>
+        <div class="field"><label>Logo-størrelse: <span id="dScaleV"></span>%</label>
+          <input type="range" id="dScale" min="5" max="100" value="40" style="width:100%;accent-color:var(--accent)"></div>
+        <div class="field"><label>Plassering</label>
+          <select id="dLogoPos"><option value="tc">Topp midt</option><option value="tl">Topp venstre</option>
+            <option value="tr">Topp høyre</option><option value="cc" selected>Midt</option><option value="bc">Bunn midt</option></select></div>
+
+        <h3>Tekst</h3>
+        <div class="field"><input type="text" id="dText" placeholder="Callsign / tekst (f.eks. SIGVE FPV)" value="SIGVE FPV"></div>
+        <div class="row">
+          <div class="field"><label>Skriftstørrelse</label><input id="dFont" type="number" value="48"></div>
+          <div class="field"><label>Farge</label><input id="dColor" type="color" value="#ffffff" style="height:40px;padding:4px"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Skrifttype</label>
+            <select id="dFamily"><option value="system-ui, sans-serif">Sans</option>
+              <option value="Georgia, serif">Serif</option><option value="ui-monospace, monospace">Mono</option>
+              <option value="Impact, sans-serif">Impact</option></select></div>
+          <div class="field"><label>Plassering</label>
+            <select id="dTextPos"><option value="bc" selected>Bunn midt</option><option value="tc">Topp midt</option>
+              <option value="cc">Midt</option><option value="bl">Bunn venstre</option><option value="br">Bunn høyre</option></select></div>
+        </div>
+        <label class="check"><input type="checkbox" id="dOutline" checked> Svart kant rundt teksten (lettere å lese)</label>
+      </div>
+
+      <div>
+        <div style="background:repeating-conic-gradient(#2a313c 0% 25%, #1d232c 0% 50%) 50%/20px 20px;border-radius:8px;padding:8px;border:1px solid var(--line)">
+          <canvas id="dCanvas" style="width:100%;height:auto;display:block;border-radius:4px"></canvas>
+        </div>
+        <p class="small muted">Rutemønsteret viser gjennomsiktige områder (de vises ikke i bildet).</p>
+        <div class="toolbar">
+          <button id="dPng">Last ned PNG</button>
+          <button class="ghost" id="dBmpBtn">Last ned BMP</button>
+          <span class="small muted" id="dStatus"></span>
+        </div>
+      </div>
+    </div>
+  </div>
 </main>
 
 <script src="assets/data.js"></script>
+<script src="assets/digital.js"></script>
 <script src="assets/common.js"></script>
 <script>
 /* ---------- Font-modell: 256 tegn × 12×18 piksler. 0 = svart, 1 = gjennomsiktig, 2 = hvit ---------- */
@@ -410,6 +481,69 @@ $("#bmpIn").onchange = e => {
 
 processLogo();
 loadPreset("default").then(() => $("#logoFromFont").click());
+
+/* ================= Digital OSD – logo + tekst ================= */
+const dCanvas = $("#dCanvas"), dctx = dCanvas.getContext("2d");
+let dLogoImg = null;
+const DINFO = {
+  "1280x720": "DJI og Walksnail viser 1280×720. Custom oppstartslogo settes vanligvis via systemets eget verktøy (DJI Assistant / Walksnail-konfigurator) eller SD-kort – last ned PNG og følg produsentens veiledning.",
+  "1920x1080": "Full 1080p for nyere DJI O4 / Avatar Pro.",
+  "256x64": "HDZero og Betaflight HD bruker små logo-striper. For ekte HDZero-font: bruk fonteditoren over og last opp via Betaflight.",
+  "custom": "Egendefinert størrelse.",
+};
+function dSize() {
+  const v = $("#dSystem").value;
+  if (v === "custom") return [Math.max(16, +$("#dW").value || 1280), Math.max(16, +$("#dH").value || 720)];
+  return v.split("x").map(Number);
+}
+function dPlace(pos, W, H, w, h, margin = 20) {
+  const xs = { l: margin, c: (W - w) / 2, r: W - w - margin }, ys = { t: margin, c: (H - h) / 2, b: H - h - margin };
+  return [xs[pos[1]], ys[pos[0] === "t" ? "t" : pos[0] === "b" ? "b" : "c"] ?? (H - h) / 2];
+}
+function drawDigital() {
+  const [W, H] = dSize();
+  dCanvas.width = W; dCanvas.height = H;
+  dctx.clearRect(0, 0, W, H);
+  const bg = $("#dBg").value;
+  if (bg !== "transparent") { dctx.fillStyle = bg; dctx.fillRect(0, 0, W, H); }
+  $("#dScaleV").textContent = $("#dScale").value;
+  $("#digInfo").textContent = DINFO[$("#dSystem").value] || "";
+  // logo
+  if (dLogoImg) {
+    const scale = (+$("#dScale").value / 100) * Math.min(W, H) / Math.max(dLogoImg.width, dLogoImg.height);
+    const w = dLogoImg.width * scale, h = dLogoImg.height * scale;
+    const [x, y] = dPlace($("#dLogoPos").value, W, H, w, h);
+    dctx.drawImage(dLogoImg, x, y, w, h);
+  }
+  // tekst
+  const txt = $("#dText").value;
+  if (txt) {
+    const fs = +$("#dFont").value || 48;
+    dctx.font = `bold ${fs}px ${$("#dFamily").value}`;
+    dctx.textBaseline = "top";
+    const m = dctx.measureText(txt), tw = m.width, th = fs * 1.2;
+    const [x, y] = dPlace($("#dTextPos").value, W, H, tw, th);
+    if ($("#dOutline").checked) {
+      dctx.lineWidth = Math.max(2, fs / 12); dctx.strokeStyle = "#000"; dctx.lineJoin = "round";
+      dctx.strokeText(txt, x, y);
+    }
+    dctx.fillStyle = $("#dColor").value; dctx.fillText(txt, x, y);
+  }
+}
+$("#dSystem").addEventListener("change", () => { $("#dCustom").style.display = $("#dSystem").value === "custom" ? "flex" : "none"; drawDigital(); });
+["dW", "dH", "dBg", "dScale", "dLogoPos", "dText", "dFont", "dColor", "dFamily", "dTextPos", "dOutline"].forEach(id => {
+  $("#" + id).addEventListener("input", drawDigital); $("#" + id).addEventListener("change", drawDigital);
+});
+function dLoadImg(f) {
+  const img = new Image();
+  img.onload = () => { dLogoImg = img; drawDigital(); URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(f);
+}
+dropZone($("#dDrop"), dLoadImg);
+$("#dImg").onchange = e => e.target.files[0] && dLoadImg(e.target.files[0]);
+$("#dPng").onclick = () => dCanvas.toBlob(bl => download("digital-osd.png", bl), "image/png");
+$("#dBmpBtn").onclick = () => dCanvas.toBlob(bl => download("digital-osd.bmp", bl), "image/bmp");
+drawDigital();
 </script>
 </body>
 </html>
